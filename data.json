@@ -2068,8 +2068,41 @@
    "reviews": 61,
    "unit": "152385",
    "checkAt": "21 أكتوبر، 9:14 م",
-   "sync": [],
-   "syncAt": "1 ديسمبر، 3:23 ص",
+   "sync": [
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-05",
+    "2026-12-06",
+    "2026-12-07",
+    "2026-12-08",
+    "2026-12-09",
+    "2026-12-10",
+    "2026-12-11",
+    "2026-12-12",
+    "2026-12-13",
+    "2026-12-14",
+    "2026-12-15",
+    "2026-12-16",
+    "2026-12-17",
+    "2026-12-18",
+    "2026-12-19",
+    "2026-12-20",
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24",
+    "2026-12-25",
+    "2026-12-26",
+    "2026-12-27",
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30",
+    "2026-12-31",
+    "2027-01-01",
+    "2027-01-02"
+   ],
+   "syncAt": "1 ديسمبر، 7:21 م",
    "desc_en": "A luxury apartment with self check-in: two bedrooms, a kitchen, a coffee corner, a living room and two bathrooms."
   },
   {
@@ -2098,9 +2131,10 @@
    "reviews": 99,
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
-    "2026-11-30"
+    "2026-11-30",
+    "2026-12-01"
    ],
-   "syncAt": "1 ديسمبر، 3:23 ص",
+   "syncAt": "1 ديسمبر، 7:21 م",
    "unit": "177658",
    "desc_en": "A luxury apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom."
   },
@@ -2359,9 +2393,10 @@
    "unit": "163817",
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
-    "2026-11-30"
+    "2026-11-30",
+    "2026-12-01"
    ],
-   "syncAt": "1 ديسمبر، 3:23 ص",
+   "syncAt": "1 ديسمبر، 7:21 م",
    "desc_en": "A luxury apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom."
   },
   {
@@ -2926,9 +2961,13 @@
     "2026-11-29",
     "2026-11-30",
     "2026-12-01",
-    "2026-12-02"
+    "2026-12-02",
+    "2026-12-08",
+    "2026-12-09",
+    "2026-12-10",
+    "2026-12-11"
    ],
-   "syncAt": "1 ديسمبر، 3:23 ص",
+   "syncAt": "1 ديسمبر، 7:21 م",
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom.\nA warm, homely setting that offers comfort, privacy and everything you need."
   },
   {
