@@ -77,7 +77,8 @@ async function ourCodes(env, lock) {
   const list = Array.isArray(r) ? r : (r.list || []);
   return list
     .filter(p => String(p.name || "").startsWith(PREFIX))
-    .map(p => ({ id: p.id, name: p.name, from: p.effective_time, to: p.invalid_time, phase: p.phase, state: phaseName(p.phase) }))
+    .map(p => ({ id: p.id, name: p.name, code: (String(p.name).match(/^pn-(\d{6})-/) || [])[1] || null,
+                 from: p.effective_time, to: p.invalid_time, phase: p.phase, state: phaseName(p.phase) }))
     .sort((a, b) => b.from - a.from);
 }
 
@@ -94,7 +95,7 @@ async function newCode(env, lock) {
   const ticket = await tuya(env, "POST", `/v1.0/devices/${lock.id}/door-lock/password-ticket`);
   const key = await ticketKey(ticket.ticket_key, env.TUYA_SECRET);
   const made = await tuya(env, "POST", `/v1.0/devices/${lock.id}/door-lock/temp-password`, {
-    name: PREFIX + stamp(now + 60),
+    name: PREFIX + code + "-" + stamp(now + 60),          // pn-123456-1204-1640 (≤ 20): lets the page show the code again later
     password: await encrypt(code, key),
     password_type: "ticket",
     ticket_id: ticket.ticket_id,

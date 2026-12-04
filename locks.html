@@ -21,6 +21,7 @@ h1{font-family:var(--f-display);font-weight:400;font-size:26px;margin:0 0 4px}
 .sub{color:var(--muted);margin:0 0 24px;font-size:14px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.head{cursor:pointer;user-select:none}.head:hover .name{color:var(--gold-ink)}
 .name{font-family:var(--f-display);font-size:19px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-start:8px;vertical-align:middle;background:var(--muted)}
 .dot.on{background:var(--ok)}
@@ -57,6 +58,8 @@ let key = get(KEY), last = {};
 try { last = JSON.parse(get(LAST) || "{}") } catch (e) {}
 
 const fmt = s => new Date(s * 1000).toLocaleString("ar-SA-u-nu-latn-ca-gregory", { timeZone: "Asia/Riyadh", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+// The message sent to the guest. Edit the wording here.
+const MESSAGE = (apt, code, to) => `أهلًا بك في place.n\nرمز الدخول لشقة ${apt}: ${code}\nالرمز يعمل حتى ${fmt(to)}.`;
 const STATE = { active: "يعمل", sending: "في طريقه للقفل", removing: "يُحذف", other: "—" };
 
 async function call(path, body) {
@@ -96,9 +99,9 @@ async function load() {
 
 function card(l) {
   const c = (l.codes || [])[0], mine = last[l.id];
-  const known = c && mine && mine.id === c.id ? mine.code : null;
+  const known = c ? (c.code || (mine && mine.id === c.id ? mine.code : null)) : null;
   return `<div class="card" id="c-${l.id}">
-    <div class="row"><div><span class="name">${esc(l.name)}</span><span class="dot ${l.online ? "on" : ""}" title="${l.online ? "متصل" : "غير متصل"}"></span></div>
+    <div class="row"><div class="head" role="button" tabindex="0" title="اضغط لعرض الرسالة"><span class="name">${esc(l.name)}</span><span class="dot ${l.online ? "on" : ""}" title="${l.online ? "متصل" : "غير متصل"}"></span></div>
       <button data-new="${l.id}" ${l.online ? "" : "disabled"}>رمز جديد</button></div>
     <div class="meta">${c ? `الرمز الحالي${known ? `: <b dir="ltr">${esc(known)}</b>` : ""} · ${STATE[c.state] || ""} · ينتهي <b>${fmt(c.to)}</b>${(l.codes.length > 1) ? ` · <span class="warn">${l.codes.length - 1} رمز قديم لسه ما انحذف</span> <a href="#" data-tidy="${l.id}" style="color:var(--gold-ink)">احذف الآن</a>` : ""}`
       : "ما فيه رمز من هذي الصفحة حاليًا"}${l.online ? "" : ` · <span class="warn">القفل غير متصل</span>`}${l.err ? ` · <span class="warn">${esc(l.err)}</span>` : ""}</div>
@@ -109,6 +112,24 @@ function bind(l) {
   const box = document.getElementById("c-" + l.id), out = box.querySelector(".out");
   const t = box.querySelector("[data-tidy]");
   if (t) t.onclick = async e => { e.preventDefault(); t.textContent = "…"; try { await call("/tidy", { lock: l.id }); load(); } catch (err) { t.textContent = err.message; } };
+  const show = (code, to, note) => {
+    const text = MESSAGE(l.name, code, to);
+    out.innerHTML = `<div class="new">${note || ""}<div class="code">${esc(code)}</div>
+      <div class="msg">${esc(text)}</div>
+      <div class="row"><button class="ghost" data-copy>نسخ الرسالة</button><button class="ghost" data-reload>تحديث</button></div></div>`;
+    out.querySelector("[data-copy]").onclick = async e => { try { await navigator.clipboard.writeText(text); e.target.textContent = "تم النسخ ✓"; } catch (err) { e.target.textContent = "انسخها يدويًا"; } };
+    out.querySelector("[data-reload]").onclick = load;
+  };
+  const toggle = () => {
+    if (out.innerHTML) { out.innerHTML = ""; return; }
+    const c = (l.codes || [])[0], mine = last[l.id];
+    const code = c && (c.code || (mine && mine.id === c.id ? mine.code : null));
+    if (code) show(code, c.to);
+    else out.innerHTML = `<div class="new muted">${c ? "الرمز الحالي انشأ قبل تحديث الصفحة، فما نقدر نعرضه. أنشئ رمز جديد." : "ما فيه رمز حاليًا. اضغط «رمز جديد»."}</div>`;
+  };
+  const head = box.querySelector(".head");
+  head.onclick = toggle;
+  head.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } };
   const b = box.querySelector("[data-new]");
   b.onclick = async () => {
     if ((l.codes || []).length && !confirm(`رمز جديد لـ ${l.name}؟ الرمز الحالي بيتلغى.`)) return;
@@ -117,15 +138,11 @@ function bind(l) {
     try {
       const r = await call("/code", { lock: l.id });
       last[l.id] = { id: r.id, code: r.code }; set(LAST, JSON.stringify(last));
-      const text = `أهلًا بك في place.n\nرمز الدخول لشقة ${l.name}: ${r.code}\nالرمز يعمل حتى ${fmt(r.to)}.`;
-      out.innerHTML = `<div class="new"><div class="code">${esc(r.code)}</div>
-        <p class="${r.state === "active" ? "okt" : "warn"}" style="text-align:center;margin:0">${r.state === "active"
-          ? `وصل للقفل ويعمل الآن${r.removed ? ` · انحذف ${r.removed} رمز قديم` : ""}`
-          : "الرمز في طريقه للقفل. الرمز القديم بيبقى شغّال لين يوصل الجديد، بعدها اضغط «احذف الآن»."}</p>
-        <div class="msg" id="m-${l.id}">${esc(text)}</div>
-        <div class="row"><button class="ghost" data-copy>نسخ الرسالة</button><button class="ghost" data-reload>تحديث</button></div></div>`;
-      out.querySelector("[data-copy]").onclick = async e => { try { await navigator.clipboard.writeText(text); e.target.textContent = "تم النسخ ✓"; } catch (err) { e.target.textContent = "انسخها يدويًا"; } };
-      out.querySelector("[data-reload]").onclick = load;
+      const note = `<p class="${r.state === "active" ? "okt" : "warn"}" style="text-align:center;margin:0 0 4px">${r.state === "active"
+        ? `وصل للقفل ويعمل الآن${r.removed ? ` · انحذف ${r.removed} رمز قديم` : ""}`
+        : "الرمز في طريقه للقفل (ممكن ياخذ دقايق). الرمز القديم يبقى شغّال لين يوصل الجديد، وبعدها ينحذف تلقائيًا."}</p>`;
+      l.codes = [{ id: r.id, code: r.code, to: r.to, state: r.state }, ...(l.codes || [])];
+      show(r.code, r.to, note);
       b.textContent = "رمز جديد"; b.disabled = false;
     } catch (e) {
       if (e.message === "key") return;
