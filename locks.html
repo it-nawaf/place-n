@@ -110,7 +110,8 @@ async function load() {
       ({ locks } = await call("/locks"));
     }
     const seen = new Set(), now = Date.now();
-    locks.forEach(l => (l.codes || []).forEach(c => { seen.add(String(c.id)); if (gone[c.id]) c.state = "removing"; }));
+    // Tuya's in-between states (deleting, freezing…) all mean the code is on its way out.
+    locks.forEach(l => (l.codes || []).forEach(c => { seen.add(String(c.id)); if (gone[c.id] || c.state === "other") c.state = "removing"; }));
     for (const id in gone) if (!seen.has(id) || now - gone[id] > 864e5) delete gone[id];   // gone from the lock, or a day old
     saveGone();
     if (!locks.length) { app.innerHTML = `<div class="card">ما فيه أقفال مربوطة بالحساب.</div>`; return; }
