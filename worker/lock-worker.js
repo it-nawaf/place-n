@@ -1,0 +1,245 @@
+// place.n door codes — Cloudflare Worker
+// Makes a temporary door code for one lock (Tuya / Smart Life). A code works from the moment it is
+// made until the same time one month later. Making a new code for a lock removes the older codes
+// this page made for it, but only once the new one has reached the lock. Codes made in the app
+// by hand (master codes, cleaners) are never touched: only codes named "pn-..." are ours.
+//
+// Settings (Cloudflare -> this Worker -> Settings -> Variables and Secrets), all of type Secret:
+//   TUYA_ID      Access ID from the Tuya project
+//   TUYA_SECRET  Access Secret from the Tuya project
+//   ADMIN_KEY    the password the codes page asks for
+//
+//   GET  /locks          -> {locks:[{id,name,online,codes:[...]}]}
+//   POST /code {lock}    -> {code, from, to, state, removed}
+//   POST /tidy {lock}    -> finishes removing older codes once a new code has reached the lock
+
+const API = "https://openapi.tuyaeu.com";          // Central Europe data center
+const ALLOWED = ["https://place-n.com", "https://www.place-n.com", "https://it-nawaf.github.io"];
+const PREFIX = "pn-";
+const LOCK_CATS = ["ms", "jtmspro", "jtmsbh", "mk", "videolock", "bxx", "gyms", "jtms", "ms_category"];
+
+let TOKEN = null, TOKEN_EXP = 0;
+
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get("Origin") || "";
+    const cors = {
+      "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : ALLOWED[0],
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, X-Key",
+      "Vary": "Origin",
+    };
+    const out = (obj, status = 200) => new Response(JSON.stringify(obj), {
+      status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+    });
+    if (request.method === "OPTIONS") return new Response(null, { headers: cors });
+    if (!env.TUYA_ID || !env.TUYA_SECRET || !env.ADMIN_KEY) return out({ error: "setup", msg: "الإعدادات ناقصة في Cloudflare" }, 500);
+    if (!same(request.headers.get("X-Key") || "", env.ADMIN_KEY)) return out({ error: "key", msg: "كلمة المرور غير صحيحة" }, 401);
+
+    const path = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
+    try {
+      if (request.method === "GET" && path === "/locks") return out({ locks: await listLocks(env) });
+      if (request.method === "POST" && (path === "/code" || path === "/tidy")) {
+        const body = await request.json().catch(() => ({}));
+        const lock = String(body.lock || "");
+        if (!/^[a-z0-9]{10,40}$/i.test(lock)) return out({ error: "lock", msg: "قفل غير معروف" }, 400);
+        const locks = await listLocks(env, false);
+        const me = locks.find(l => l.id === lock);
+        if (!me) return out({ error: "lock", msg: "القفل غير موجود في الحساب" }, 404);
+        if (path === "/tidy") return out(await tidy(env, lock));
+        return out(await newCode(env, me));
+      }
+      return out({ error: "path" }, 404);
+    } catch (e) {
+      return out({ error: "tuya", msg: String(e.message || e) }, 502);
+    }
+  },
+};
+
+// ---------- what the page asks for ----------
+
+async function listLocks(env, withCodes = true) {
+  const r = await tuya(env, "GET", "/v1.0/iot-01/associated-users/devices?size=100");
+  const all = (r.devices || r.list || r || []).filter(Boolean);
+  let locks = all.filter(d => LOCK_CATS.includes(d.category) || /lock|قفل/i.test((d.product_name || "") + (d.category || "")));
+  if (!locks.length) locks = all.filter(d => !/gateway|wg|网关/i.test((d.product_name || "") + (d.category || "")));
+  locks = locks.map(d => ({ id: d.id, name: d.name || d.product_name || d.id, online: !!d.online, product: d.product_name || "" }));
+  if (withCodes) {
+    await Promise.all(locks.map(async l => {
+      try { l.codes = await ourCodes(env, l.id); } catch (e) { l.codes = []; l.err = String(e.message || e); }
+    }));
+  }
+  return locks.sort((a, b) => String(a.name).localeCompare(String(b.name), "ar", { numeric: true }));
+}
+
+async function ourCodes(env, lock) {
+  const r = await tuya(env, "GET", `/v1.0/devices/${lock}/door-lock/temp-passwords?valid=true`);
+  const list = Array.isArray(r) ? r : (r.list || []);
+  return list
+    .filter(p => String(p.name || "").startsWith(PREFIX))
+    .map(p => ({ id: p.id, name: p.name, from: p.effective_time, to: p.invalid_time, phase: p.phase, state: phaseName(p.phase) }))
+    .sort((a, b) => b.from - a.from);
+}
+
+// phase: 1 = on its way to the lock, 2 = working, 3 = being frozen, 4 = frozen, 5 = being removed, ...
+function phaseName(p) {
+  return p === 2 ? "active" : p === 1 ? "sending" : p === 5 || p === 6 ? "removing" : "other";
+}
+
+async function newCode(env, lock) {
+  const before = await ourCodes(env, lock.id);
+  const code = pickCode(before);
+  const now = Math.floor(Date.now() / 1000) - 60;           // a minute early, so it works right away
+  const to = plusOneMonth(now + 60);
+  const ticket = await tuya(env, "POST", `/v1.0/devices/${lock.id}/door-lock/password-ticket`);
+  const key = await ticketKey(ticket.ticket_key, env.TUYA_SECRET);
+  const made = await tuya(env, "POST", `/v1.0/devices/${lock.id}/door-lock/temp-password`, {
+    name: PREFIX + stamp(now + 60),
+    password: await encrypt(code, key),
+    password_type: "ticket",
+    ticket_id: ticket.ticket_id,
+    effective_time: now,
+    invalid_time: to,
+  });
+  const newId = made.id;
+  // Wait up to ~20 s for the lock to confirm, then remove the older codes.
+  let state = "sending";
+  for (let i = 0; i < 7; i++) {
+    await sleep(3000);
+    const mine = (await ourCodes(env, lock.id)).find(p => p.id === newId);
+    if (mine) state = mine.state;
+    if (state === "active") break;
+  }
+  let removed = 0;
+  if (state === "active") removed = await removeOlder(env, lock.id, newId);
+  return { code, id: newId, from: now + 60, to, state, removed, lock: lock.name };
+}
+
+async function tidy(env, lock) {
+  const codes = await ourCodes(env, lock);
+  const newest = codes[0];
+  if (!newest || newest.state !== "active") return { removed: 0, state: newest ? newest.state : "none" };
+  return { removed: await removeOlder(env, lock, newest.id), state: "active" };
+}
+
+async function removeOlder(env, lock, keepId) {
+  const codes = await ourCodes(env, lock);
+  let n = 0;
+  for (const p of codes) {
+    if (p.id === keepId || p.state === "removing") continue;
+    try { await tuya(env, "DELETE", `/v1.0/devices/${lock}/door-lock/temp-passwords/${p.id}`); n++; } catch (e) {}
+  }
+  return n;
+}
+
+// ---------- helpers ----------
+
+function pickCode(existing) {
+  const bad = c => /^(\d)\1+$/.test(c) || "0123456789".includes(c) || "9876543210".includes(c);
+  let c;
+  do {
+    const b = crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000;
+    c = String(b);
+  } while (bad(c));
+  return c;
+}
+
+// Same day and time next month in Riyadh (31 Jan -> 28/29 Feb).
+function plusOneMonth(sec) {
+  const off = 3 * 3600;
+  const d = new Date((sec + off) * 1000);
+  const y = d.getUTCFullYear(), m = d.getUTCMonth(), day = d.getUTCDate();
+  const last = new Date(Date.UTC(y, m + 2, 0)).getUTCDate();
+  const t = Date.UTC(y, m + 1, Math.min(day, last), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds());
+  return Math.floor(t / 1000) - off;
+}
+
+function stamp(sec) {
+  const d = new Date((sec + 3 * 3600) * 1000);
+  const p = n => String(n).padStart(2, "0");
+  return `${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}-${p(d.getUTCHours())}${p(d.getUTCMinutes())}`;
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function same(a, b) {
+  if (a.length !== b.length) return false;
+  let x = 0;
+  for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return x === 0;
+}
+
+const enc = new TextEncoder();
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+const unhex = h => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
+
+async function sha256(s) { return hex(await crypto.subtle.digest("SHA-256", enc.encode(s))); }
+async function hmac(secret, s) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", k, enc.encode(s))).toUpperCase();
+}
+
+// AES-ECB with Web Crypto: ECB of one block is CBC with a zero IV.
+const ZERO = new Uint8Array(16);
+async function aesKey(raw, use) { return crypto.subtle.importKey("raw", raw, { name: "AES-CBC" }, false, [use]); }
+async function ecbEncrypt(rawKey, data) {             // PKCS7, any length
+  const k = await aesKey(rawKey, "encrypt");
+  const padLen = 16 - (data.length % 16);
+  const padded = new Uint8Array(data.length + padLen); padded.set(data); padded.fill(padLen, data.length);
+  const out = new Uint8Array(padded.length);
+  for (let i = 0; i < padded.length; i += 16) {
+    const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-CBC", iv: ZERO }, k, padded.slice(i, i + 16)));
+    out.set(c.slice(0, 16), i);                         // drop the extra padding block CBC adds
+  }
+  return out;
+}
+async function ecbDecrypt(rawKey, data) {             // removes PKCS7
+  const ek = await aesKey(rawKey, "encrypt"), dk = await aesKey(rawKey, "decrypt");
+  const out = new Uint8Array(data.length);
+  for (let i = 0; i < data.length; i += 16) {
+    const c = data.slice(i, i + 16);
+    // Follow the block with E(pad ^ c) so CBC sees valid padding and gives back D(c).
+    const x = new Uint8Array(16); for (let j = 0; j < 16; j++) x[j] = 16 ^ c[j];
+    const tail = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-CBC", iv: ZERO }, ek, x)).slice(0, 16);
+    const two = new Uint8Array(32); two.set(c); two.set(tail, 16);
+    out.set(new Uint8Array(await crypto.subtle.decrypt({ name: "AES-CBC", iv: ZERO }, dk, two)), i);
+  }
+  const pad = out[out.length - 1];
+  return pad > 0 && pad <= 16 ? out.slice(0, out.length - pad) : out;
+}
+
+// Tuya: decrypt ticket_key with the Access Secret (AES-256-ECB); the result is the AES-128 key for the code.
+async function ticketKey(ticketHex, secret) { return ecbDecrypt(enc.encode(secret), unhex(ticketHex)); }
+async function encrypt(code, key) { return hex(await ecbEncrypt(key, enc.encode(code))).toUpperCase(); }
+
+async function sign(env, method, path, body, token) {
+  const t = String(Date.now()), nonce = crypto.randomUUID();
+  const str = method + "\n" + (await sha256(body || "")) + "\n\n" + path;
+  const s = await hmac(env.TUYA_SECRET, env.TUYA_ID + (token || "") + t + nonce + str);
+  const h = { client_id: env.TUYA_ID, sign: s, t, nonce, sign_method: "HMAC-SHA256" };
+  if (token) h.access_token = token;
+  if (body) h["Content-Type"] = "application/json";
+  return h;
+}
+
+async function getToken(env) {
+  if (TOKEN && Date.now() < TOKEN_EXP) return TOKEN;
+  const path = "/v1.0/token?grant_type=1";
+  const r = await (await fetch(API + path, { headers: await sign(env, "GET", path, "", "") })).json();
+  if (!r.success) throw new Error("token: " + (r.msg || r.code));
+  TOKEN = r.result.access_token;
+  TOKEN_EXP = Date.now() + (r.result.expire_time - 120) * 1000;
+  return TOKEN;
+}
+
+async function tuya(env, method, path, bodyObj) {
+  const body = bodyObj ? JSON.stringify(bodyObj) : "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const token = await getToken(env);
+    const r = await (await fetch(API + path, { method, headers: await sign(env, method, path, body, token), body: body || undefined })).json();
+    if (r.success) return r.result;
+    if ((r.code === 1010 || r.code === 1011) && attempt === 0) { TOKEN = null; continue; }   // token expired
+    throw new Error((r.msg || "error") + " (" + r.code + ")");
+  }
+}
+

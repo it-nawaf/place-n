@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>رموز الأبواب · place.n</title>
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png?v=8">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=7">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
+<script>try{if(localStorage.getItem("placen-theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
+<style>
+:root{--bg:#F0EDE7;--surface:#E7E3DB;--line:#D7D2C7;--ink:#1C2025;--muted:#5C5F64;--gold:#B39B55;--gold-ink:#76632A;--gold-soft:#E6DDC4;--btn:#1C2025;--btn-ink:#E9DDB4;--danger:#A3362B;--ok:#2F6B4F;
+--f-display:"Alexandria","IBM Plex Sans Arabic",system-ui,sans-serif;--f-body:"IBM Plex Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif}
+:root[data-theme="dark"]{--bg:#181C21;--surface:#20252C;--line:#2E343C;--ink:#EEEAE0;--muted:#A3A39E;--gold:#C7B072;--gold-ink:#D4BE80;--gold-soft:#2A2A22;--btn:#C7B072;--btn-ink:#181C21;--danger:#E07B6F;--ok:#7CC3A0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.7}
+.wrap{max-width:720px;margin:0 auto;padding:28px 16px 60px}
+h1{font-family:var(--f-display);font-weight:400;font-size:26px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 24px;font-size:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.name{font-family:var(--f-display);font-size:19px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-start:8px;vertical-align:middle;background:var(--muted)}
+.dot.on{background:var(--ok)}
+.meta{color:var(--muted);font-size:13.5px;margin-top:6px}
+.meta b{color:var(--ink);font-weight:500}
+button{font:inherit;cursor:pointer;border-radius:12px;border:0;padding:10px 18px;background:var(--btn);color:var(--btn-ink);font-weight:500}
+button.ghost{background:transparent;color:var(--gold-ink);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+input{font:inherit;width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin:10px 0}
+.code{font-family:var(--f-display);font-size:40px;letter-spacing:.18em;direction:ltr;text-align:center;color:var(--gold-ink);margin:8px 0}
+.new{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.msg{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;margin:10px 0}
+.warn{color:var(--danger);font-size:13.5px}
+.okt{color:var(--ok);font-size:13.5px}
+.muted{color:var(--muted)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
+.top a{color:var(--gold-ink);font-size:13.5px;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>رموز الأبواب</h1><a href="#" id="out" hidden>تسجيل خروج</a></div>
+  <p class="sub">كل رمز يعمل من لحظة إنشائه لمدة شهر، والرمز الجديد يلغي القديم تلقائيًا.</p>
+  <div id="app"></div>
+</div>
+<script>
+const API = "https://placen-lock.blue-hill-91f0.workers.dev";
+const KEY = "pn-lock-key", LAST = "pn-lock-last";
+const app = document.getElementById("app");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const get = k => { try { return localStorage.getItem(k) } catch (e) { return null } };
+const set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch (e) {} };
+let key = get(KEY), last = {};
+try { last = JSON.parse(get(LAST) || "{}") } catch (e) {}
+
+const fmt = s => new Date(s * 1000).toLocaleString("ar-SA-u-nu-latn-ca-gregory", { timeZone: "Asia/Riyadh", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+const STATE = { active: "يعمل", sending: "في طريقه للقفل", removing: "يُحذف", other: "—" };
+
+async function call(path, body) {
+  const r = await fetch(API + path, { method: body ? "POST" : "GET", headers: { "X-Key": key, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({ msg: "تعذّر الاتصال" }));
+  if (r.status === 401) { set(KEY, null); key = null; login(d.msg); throw new Error("key"); }
+  if (!r.ok) throw new Error(d.msg || "خطأ");
+  return d;
+}
+
+function login(err) {
+  document.getElementById("out").hidden = true;
+  app.innerHTML = `<div class="card"><div class="name">كلمة المرور</div>
+    <input id="k" type="password" autocomplete="current-password" placeholder="كلمة مرور صفحة الرموز">
+    ${err ? `<p class="warn">${esc(err)}</p>` : ""}<button id="go">دخول</button></div>`;
+  const go = () => { key = document.getElementById("k").value.trim(); if (!key) return; set(KEY, key); load(); };
+  document.getElementById("go").onclick = go;
+  document.getElementById("k").onkeydown = e => { if (e.key === "Enter") go(); };
+}
+
+async function load() {
+  document.getElementById("out").hidden = false;
+  app.innerHTML = `<p class="muted">جاري التحميل…</p>`;
+  try {
+    const { locks } = await call("/locks");
+    if (!locks.length) { app.innerHTML = `<div class="card">ما فيه أقفال مربوطة بالحساب.</div>`; return; }
+    app.innerHTML = locks.map(card).join("");
+    locks.forEach(l => bind(l));
+  } catch (e) { if (e.message !== "key") app.innerHTML = `<div class="card warn">${esc(e.message)}</div>`; }
+}
+
+function card(l) {
+  const c = (l.codes || [])[0], mine = last[l.id];
+  const known = c && mine && mine.id === c.id ? mine.code : null;
+  return `<div class="card" id="c-${l.id}">
+    <div class="row"><div><span class="name">${esc(l.name)}</span><span class="dot ${l.online ? "on" : ""}" title="${l.online ? "متصل" : "غير متصل"}"></span></div>
+      <button data-new="${l.id}" ${l.online ? "" : "disabled"}>رمز جديد</button></div>
+    <div class="meta">${c ? `الرمز الحالي${known ? `: <b dir="ltr">${esc(known)}</b>` : ""} · ${STATE[c.state] || ""} · ينتهي <b>${fmt(c.to)}</b>${(l.codes.length > 1) ? ` · <span class="warn">${l.codes.length - 1} رمز قديم لسه ما انحذف</span> <a href="#" data-tidy="${l.id}" style="color:var(--gold-ink)">احذف الآن</a>` : ""}`
+      : "ما فيه رمز من هذي الصفحة حاليًا"}${l.online ? "" : ` · <span class="warn">القفل غير متصل</span>`}${l.err ? ` · <span class="warn">${esc(l.err)}</span>` : ""}</div>
+    <div class="out"></div></div>`;
+}
+
+function bind(l) {
+  const box = document.getElementById("c-" + l.id), out = box.querySelector(".out");
+  const t = box.querySelector("[data-tidy]");
+  if (t) t.onclick = async e => { e.preventDefault(); t.textContent = "…"; try { await call("/tidy", { lock: l.id }); load(); } catch (err) { t.textContent = err.message; } };
+  const b = box.querySelector("[data-new]");
+  b.onclick = async () => {
+    if ((l.codes || []).length && !confirm(`رمز جديد لـ ${l.name}؟ الرمز الحالي بيتلغى.`)) return;
+    b.disabled = true; b.textContent = "جاري الإنشاء…";
+    out.innerHTML = `<div class="new muted">ننشئ الرمز ونرسله للقفل، ممكن ياخذ حتى ٢٠ ثانية…</div>`;
+    try {
+      const r = await call("/code", { lock: l.id });
+      last[l.id] = { id: r.id, code: r.code }; set(LAST, JSON.stringify(last));
+      const text = `أهلًا بك في place.n\nرمز الدخول لشقة ${l.name}: ${r.code}\nالرمز يعمل حتى ${fmt(r.to)}.`;
+      out.innerHTML = `<div class="new"><div class="code">${esc(r.code)}</div>
+        <p class="${r.state === "active" ? "okt" : "warn"}" style="text-align:center;margin:0">${r.state === "active"
+          ? `وصل للقفل ويعمل الآن${r.removed ? ` · انحذف ${r.removed} رمز قديم` : ""}`
+          : "الرمز في طريقه للقفل. الرمز القديم بيبقى شغّال لين يوصل الجديد، بعدها اضغط «احذف الآن»."}</p>
+        <div class="msg" id="m-${l.id}">${esc(text)}</div>
+        <div class="row"><button class="ghost" data-copy>نسخ الرسالة</button><button class="ghost" data-reload>تحديث</button></div></div>`;
+      out.querySelector("[data-copy]").onclick = async e => { try { await navigator.clipboard.writeText(text); e.target.textContent = "تم النسخ ✓"; } catch (err) { e.target.textContent = "انسخها يدويًا"; } };
+      out.querySelector("[data-reload]").onclick = load;
+      b.textContent = "رمز جديد"; b.disabled = false;
+    } catch (e) {
+      if (e.message === "key") return;
+      out.innerHTML = `<div class="new warn">ما انشأ الرمز: ${esc(e.message)}<br>الرمز القديم ما زال يعمل.</div>`;
+      b.textContent = "رمز جديد"; b.disabled = false;
+    }
+  };
+}
+
+document.getElementById("out").onclick = e => { e.preventDefault(); set(KEY, null); key = null; login(); };
+key ? load() : login();
+</script>
+</body>
+</html>
