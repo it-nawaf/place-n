@@ -68,7 +68,7 @@ try { last = JSON.parse(get(LAST) || "{}") } catch (e) {}
 const fmt = s => new Date(s * 1000).toLocaleString("ar-SA-u-nu-latn-ca-gregory", { timeZone: "Asia/Riyadh", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
 // The message sent to the guest. Edit the wording here.
 const MESSAGE = (apt, code, to) => `أهلًا بك في place.n\nرمز الدخول لشقة ${apt}: ${code}\nالرمز يعمل حتى ${fmt(to)}.`;
-const STATE = { active: "يعمل", sending: "في طريقه للقفل", removing: "يُحذف", other: "—" };
+const STATE = { active: "يعمل", sending: "في طريقه للقفل", removing: "يُحذف (ينحذف أول ما يصحى القفل)", other: "—" };
 
 async function call(path, body) {
   const r = await fetch(API + path, { method: body ? "POST" : "GET", headers: { "X-Key": key, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -88,10 +88,15 @@ function login(err) {
   document.getElementById("k").onkeydown = e => { if (e.key === "Enter") go(); };
 }
 
-const guest = l => (l.codes || []).filter(c => c.kind === "guest");
+const guest = l => (l.codes || []).filter(c => c.kind === "guest" && c.state !== "removing");
 const KIND = { guest: "رمز ضيف", kept: "رمز ثابت", other: "من التطبيق" };
 let openId = null;                       // the lock whose panel is open, kept across reloads
-const gone = new Set();                  // codes deleted here: hidden at once, even while the lock is still removing them
+// Codes deleted here. A Bluetooth lock only drops a code once it wakes and hears from the gateway, and until
+// then Tuya still lists it as working; so we remember the delete (on this device, for a day) and show "being removed".
+const GONE = "pn-lock-gone";
+let gone = {};
+try { gone = JSON.parse(get(GONE) || "{}") } catch (e) {}
+const saveGone = () => set(GONE, JSON.stringify(gone));
 
 async function load() {
   document.getElementById("out").hidden = false;
@@ -104,7 +109,10 @@ async function load() {
       await Promise.all(due.map(l => call("/tidy", { lock: l.id }).catch(() => {})));
       ({ locks } = await call("/locks"));
     }
-    locks.forEach(l => { l.codes = (l.codes || []).filter(c => c.state !== "removing" && !gone.has(String(c.id))); });
+    const seen = new Set(), now = Date.now();
+    locks.forEach(l => (l.codes || []).forEach(c => { seen.add(String(c.id)); if (gone[c.id]) c.state = "removing"; }));
+    for (const id in gone) if (!seen.has(id) || now - gone[id] > 864e5) delete gone[id];   // gone from the lock, or a day old
+    saveGone();
     if (!locks.length) { app.innerHTML = `<div class="card">ما فيه أقفال مربوطة بالحساب.</div>`; return; }
     app.innerHTML = locks.map(card).join("");
     locks.forEach(l => bind(l));
@@ -123,7 +131,7 @@ function card(l) {
     <div class="row"><div class="head" role="button" tabindex="0" title="اضغط لعرض الرمز والرسالة"><span class="name">${esc(l.name)}</span><span class="dot ${l.online ? "on" : ""}" title="${l.online ? "متصل" : "غير متصل"}"></span></div>
       <button data-new ${l.online ? "" : "disabled"}>رمز جديد</button></div>
     <div class="meta">${c ? `رمز الضيف${known ? `: <b dir="ltr">${esc(known)}</b>` : ""} · ${STATE[c.state] || ""} · ينتهي <b>${fmt(c.to)}</b>${old > 0 ? ` · <span class="warn">${old} رمز قديم لسه ما انحذف</span>` : ""}`
-      : "ما فيه رمز ضيف حاليًا"}${(l.codes || []).length ? ` · ${(l.codes || []).length} رمز على القفل` : ""}${l.online ? "" : ` · <span class="warn">القفل غير متصل</span>`}${l.err ? ` · <span class="warn">${esc(l.err)}</span>` : ""}</div>
+      : "ما فيه رمز ضيف حاليًا"}${(l.codes || []).filter(c => c.state !== "removing").length ? ` · ${(l.codes || []).filter(c => c.state !== "removing").length} رمز على القفل` : ""}${l.online ? "" : ` · <span class="warn">القفل غير متصل</span>`}${l.err ? ` · <span class="warn">${esc(l.err)}</span>` : ""}</div>
     <div class="note"></div><div class="out"></div></div>`;
 }
 
@@ -135,7 +143,7 @@ function bind(l) {
     const rows = (l.codes || []).map(x => {
       const shown = codeOf(l, x);
       return `<div class="crow"><div><b dir="ltr">${shown ? esc(shown) : "••••••"}</b> <span class="muted">· ${KIND[x.kind] || ""}${x.kind === "other" ? ` (${esc(x.name)})` : ""} · ${STATE[x.state] || ""} · ينتهي ${fmt(x.to)}</span></div>
-        <button class="ghost sm" data-del="${esc(x.id)}">حذف</button></div>`;
+        ${x.state === "removing" ? `<span class="muted sm">يُحذف…</span>` : `<button class="ghost sm" data-del="${esc(x.id)}">حذف</button>`}</div>`;
     }).join("");
     out.innerHTML = `<div class="new">
       ${code ? `<div class="code">${esc(code)}</div><div class="msg">${esc(text)}</div>
@@ -156,8 +164,8 @@ function bind(l) {
       btn.disabled = true; btn.textContent = "…";
       try {
         await call("/delete", { lock: l.id, id: btn.dataset.del });
-        gone.add(String(btn.dataset.del));
-        l.codes = (l.codes || []).filter(c => String(c.id) !== String(btn.dataset.del));
+        gone[btn.dataset.del] = Date.now(); saveGone();
+        (l.codes || []).forEach(c => { if (String(c.id) === String(btn.dataset.del)) c.state = "removing"; });
         box.outerHTML = card(l); openId = l.id; bind(l);
       }
       catch (e) { if (e.message !== "key") { btn.textContent = "تعذّر"; out.querySelector(".cmsg").innerHTML = `<span class="warn">${esc(e.message)}</span>`; } }
