@@ -2398,9 +2398,11 @@
    "unit": "163817",
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
-    "2026-12-03"
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-05"
    ],
-   "syncAt": "4 ديسمبر، 11:57 ص",
+   "syncAt": "4 ديسمبر، 8:44 م",
    "desc_en": "A luxury apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom."
   },
   {
@@ -2961,12 +2963,13 @@
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
     "2026-12-03",
+    "2026-12-04",
     "2026-12-08",
     "2026-12-09",
     "2026-12-10",
     "2026-12-11"
    ],
-   "syncAt": "4 ديسمبر، 11:57 ص",
+   "syncAt": "4 ديسمبر، 8:44 م",
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom.\nA warm, homely setting that offers comfort, privacy and everything you need."
   },
   {
@@ -3476,9 +3479,17 @@
    "reviews": 66,
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
-    "2026-12-03"
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-05",
+    "2026-12-06",
+    "2026-12-07",
+    "2026-12-08",
+    "2026-12-09",
+    "2026-12-10",
+    "2026-12-11"
    ],
-   "syncAt": "4 ديسمبر، 11:57 ص",
+   "syncAt": "4 ديسمبر، 8:44 م",
    "unit": "205837",
    "halls": 1,
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom.\nA warm, homely setting that offers comfort, privacy and everything you need."
@@ -4326,9 +4337,11 @@
    "ical": "https://gathern.co/ical/803489WWDg6vzL.ics",
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
-    "2026-12-03"
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-05"
    ],
-   "syncAt": "4 ديسمبر، 11:57 ص",
+   "syncAt": "4 ديسمبر، 8:44 م",
    "rating": "9.9",
    "unit": "204745",
    "halls": 1,
