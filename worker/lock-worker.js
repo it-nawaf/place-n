@@ -10,12 +10,14 @@
 //   ADMIN_KEY    the password the codes page asks for
 //
 //   GET  /locks          -> {locks:[{id,name,online,codes:[...]}]}
-//   POST /code {lock}    -> {code, from, to, state, removed}
+//   POST /code {lock, code?, keep?} -> {code, from, to, state, removed}   (code: your own 6 digits; keep: leave other codes)
+//   POST /delete {lock, id}         -> removes one code
 //   POST /tidy {lock}    -> finishes removing older codes once a new code has reached the lock
 
 const API = "https://openapi.tuyaeu.com";          // Central Europe data center
 const ALLOWED = ["https://place-n.com", "https://www.place-n.com", "https://it-nawaf.github.io"];
-const PREFIX = "pn-";
+const PREFIX = "pn-";                              // guest codes made here
+const KEPT = "pk-";                                // codes made here that stay until deleted by hand
 const LOCK_CATS = ["ms", "jtmspro", "jtmsbh", "mk", "videolock", "bxx", "gyms", "jtms", "ms_category"];
 
 let TOKEN = null, TOKEN_EXP = 0;
@@ -39,7 +41,7 @@ export default {
     const path = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
     try {
       if (request.method === "GET" && path === "/locks") return out({ locks: await listLocks(env) });
-      if (request.method === "POST" && (path === "/code" || path === "/tidy")) {
+      if (request.method === "POST" && (path === "/code" || path === "/tidy" || path === "/delete")) {
         const body = await request.json().catch(() => ({}));
         const lock = String(body.lock || "");
         if (!/^[a-z0-9]{10,40}$/i.test(lock)) return out({ error: "lock", msg: "قفل غير معروف" }, 400);
@@ -47,7 +49,10 @@ export default {
         const me = locks.find(l => l.id === lock);
         if (!me) return out({ error: "lock", msg: "القفل غير موجود في الحساب" }, 404);
         if (path === "/tidy") return out(await tidy(env, lock));
-        return out(await newCode(env, me));
+        if (path === "/delete") { const r = await removeOne(env, lock, body.id); return out(r, r.error ? 400 : 200); }
+        const custom = body.code ? String(body.code).trim() : "";
+        const r = await newCode(env, me, custom, !!body.keep);
+        return out(r, r.error ? 400 : 200);
       }
       return out({ error: "path" }, 404);
     } catch (e) {
@@ -66,36 +71,46 @@ async function listLocks(env, withCodes = true) {
   locks = locks.map(d => ({ id: d.id, name: d.name || d.product_name || d.id, online: !!d.online, product: d.product_name || "" }));
   if (withCodes) {
     await Promise.all(locks.map(async l => {
-      try { l.codes = await ourCodes(env, l.id); } catch (e) { l.codes = []; l.err = String(e.message || e); }
+      try { l.codes = await allCodes(env, l.id); } catch (e) { l.codes = []; l.err = String(e.message || e); }
     }));
   }
   return locks.sort((a, b) => String(a.name).localeCompare(String(b.name), "ar", { numeric: true }));
 }
 
-async function ourCodes(env, lock) {
+// Every working temporary code on the lock. kind: "guest" = made here, replaced by the next guest code;
+// "kept" = made here with "keep the others", never removed automatically; "other" = made in the app.
+async function allCodes(env, lock) {
   const r = await tuya(env, "GET", `/v1.0/devices/${lock}/door-lock/temp-passwords?valid=true`);
   const list = Array.isArray(r) ? r : (r.list || []);
   return list
-    .filter(p => String(p.name || "").startsWith(PREFIX))
-    .map(p => ({ id: p.id, name: p.name, code: (String(p.name).match(/^pn-(\d{6})-/) || [])[1] || null,
-                 from: p.effective_time, to: p.invalid_time, phase: p.phase, state: phaseName(p.phase) }))
+    .map(p => {
+      const name = String(p.name || "");
+      const kind = name.startsWith(PREFIX) ? "guest" : name.startsWith(KEPT) ? "kept" : "other";
+      return { id: p.id, name, kind, code: (name.match(/^p[nk]-(\d{6,10})-/) || [])[1] || null,
+               from: p.effective_time, to: p.invalid_time, phase: p.phase, state: phaseName(p.phase) };
+    })
     .sort((a, b) => b.from - a.from);
 }
+const guestCodes = async (env, lock) => (await allCodes(env, lock)).filter(p => p.kind === "guest");
 
 // phase: 1 = on its way to the lock, 2 = working, 3 = being frozen, 4 = frozen, 5 = being removed, ...
 function phaseName(p) {
   return p === 2 ? "active" : p === 1 ? "sending" : p === 5 || p === 6 ? "removing" : "other";
 }
 
-async function newCode(env, lock) {
-  const before = await ourCodes(env, lock.id);
-  const code = pickCode(before);
+async function newCode(env, lock, custom, keep) {
+  const before = await allCodes(env, lock.id);
+  if (custom) {
+    if (!/^\d{6}$/.test(custom)) return { error: "code", msg: "الرمز لازم يكون ٦ أرقام" };
+    if (before.some(p => p.code === custom)) return { error: "code", msg: "هذا الرمز موجود على القفل" };
+  }
+  const code = custom || pickCode(before);
   const now = Math.floor(Date.now() / 1000) - 60;           // a minute early, so it works right away
   const to = plusOneMonth(now + 60);
   const ticket = await tuya(env, "POST", `/v1.0/devices/${lock.id}/door-lock/password-ticket`);
   const key = await ticketKey(ticket.ticket_key, env.TUYA_SECRET);
   const made = await tuya(env, "POST", `/v1.0/devices/${lock.id}/door-lock/temp-password`, {
-    name: PREFIX + code + "-" + stamp(now + 60),          // pn-123456-1204-1640 (≤ 20): lets the page show the code again later
+    name: (keep ? KEPT : PREFIX) + code + "-" + stamp(now + 60),   // pn-123456-1204-1640 (≤ 20): lets the page show the code later
     password: await encrypt(code, key),
     password_type: "ticket",
     ticket_id: ticket.ticket_id,
@@ -103,34 +118,41 @@ async function newCode(env, lock) {
     invalid_time: to,
   });
   const newId = made.id;
-  // Wait up to ~20 s for the lock to confirm, then remove the older codes.
+  // Wait up to ~20 s for the lock to confirm, then remove the older guest codes.
   let state = "sending";
   for (let i = 0; i < 7; i++) {
     await sleep(3000);
-    const mine = (await ourCodes(env, lock.id)).find(p => p.id === newId);
+    const mine = (await allCodes(env, lock.id)).find(p => p.id === newId);
     if (mine) state = mine.state;
     if (state === "active") break;
   }
   let removed = 0;
-  if (state === "active") removed = await removeOlder(env, lock.id, newId);
-  return { code, id: newId, from: now + 60, to, state, removed, lock: lock.name };
+  if (state === "active" && !keep) removed = await removeOlder(env, lock.id, newId);
+  return { code, id: newId, from: now + 60, to, state, removed, keep: !!keep, lock: lock.name };
 }
 
 async function tidy(env, lock) {
-  const codes = await ourCodes(env, lock);
+  const codes = await guestCodes(env, lock);
   const newest = codes[0];
   if (!newest || newest.state !== "active") return { removed: 0, state: newest ? newest.state : "none" };
   return { removed: await removeOlder(env, lock, newest.id), state: "active" };
 }
 
 async function removeOlder(env, lock, keepId) {
-  const codes = await ourCodes(env, lock);
+  const codes = await guestCodes(env, lock);
   let n = 0;
   for (const p of codes) {
     if (p.id === keepId || p.state === "removing") continue;
     try { await tuya(env, "DELETE", `/v1.0/devices/${lock}/door-lock/temp-passwords/${p.id}`); n++; } catch (e) {}
   }
   return n;
+}
+
+async function removeOne(env, lock, id) {
+  const p = (await allCodes(env, lock)).find(x => String(x.id) === String(id));
+  if (!p) return { error: "code", msg: "الرمز غير موجود" };
+  await tuya(env, "DELETE", `/v1.0/devices/${lock}/door-lock/temp-passwords/${p.id}`);
+  return { removed: 1 };
 }
 
 // ---------- helpers ----------
