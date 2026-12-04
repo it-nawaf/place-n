@@ -91,6 +91,7 @@ function login(err) {
 const guest = l => (l.codes || []).filter(c => c.kind === "guest");
 const KIND = { guest: "رمز ضيف", kept: "رمز ثابت", other: "من التطبيق" };
 let openId = null;                       // the lock whose panel is open, kept across reloads
+const gone = new Set();                  // codes deleted here: hidden at once, even while the lock is still removing them
 
 async function load() {
   document.getElementById("out").hidden = false;
@@ -103,6 +104,7 @@ async function load() {
       await Promise.all(due.map(l => call("/tidy", { lock: l.id }).catch(() => {})));
       ({ locks } = await call("/locks"));
     }
+    locks.forEach(l => { l.codes = (l.codes || []).filter(c => c.state !== "removing" && !gone.has(String(c.id))); });
     if (!locks.length) { app.innerHTML = `<div class="card">ما فيه أقفال مربوطة بالحساب.</div>`; return; }
     app.innerHTML = locks.map(card).join("");
     locks.forEach(l => bind(l));
@@ -152,7 +154,12 @@ function bind(l) {
     out.querySelectorAll("[data-del]").forEach(btn => btn.onclick = async () => {
       if (!confirm("حذف هذا الرمز؟ ما راح يفتح الباب بعدها.")) return;
       btn.disabled = true; btn.textContent = "…";
-      try { await call("/delete", { lock: l.id, id: btn.dataset.del }); load(); }
+      try {
+        await call("/delete", { lock: l.id, id: btn.dataset.del });
+        gone.add(String(btn.dataset.del));
+        l.codes = (l.codes || []).filter(c => String(c.id) !== String(btn.dataset.del));
+        box.outerHTML = card(l); openId = l.id; bind(l);
+      }
       catch (e) { if (e.message !== "key") { btn.textContent = "تعذّر"; out.querySelector(".cmsg").innerHTML = `<span class="warn">${esc(e.message)}</span>`; } }
     });
     const inp = out.querySelector("[data-code]");
