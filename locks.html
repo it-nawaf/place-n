@@ -158,7 +158,13 @@ function bind(l) {
       <p class="cmsg"></p></div>`;
     const cp = out.querySelector("[data-copy]");
     if (cp) cp.onclick = async e => { try { await navigator.clipboard.writeText(text); e.target.textContent = "تم النسخ ✓"; } catch (err) { e.target.textContent = "انسخها يدويًا"; } };
-    const rl = out.querySelector("[data-reload]"); if (rl) rl.onclick = load;
+    const rl = out.querySelector("[data-reload]");
+    if (rl) rl.onclick = async () => {
+      rl.disabled = true; rl.textContent = "جاري التحديث…";
+      await load();
+      const nb = document.querySelector(`#c-${l.id} [data-reload]`);
+      if (nb) { nb.textContent = "تم التحديث ✓"; setTimeout(() => { nb.textContent = "تحديث"; }, 1800); }
+    };
     out.querySelectorAll("[data-del]").forEach(btn => btn.onclick = async () => {
       if (!confirm("حذف هذا الرمز؟ ما راح يفتح الباب بعدها.")) return;
       btn.disabled = true; btn.textContent = "…";
