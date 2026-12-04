@@ -81,7 +81,13 @@ async function load() {
   document.getElementById("out").hidden = false;
   app.innerHTML = `<p class="muted">جاري التحميل…</p>`;
   try {
-    const { locks } = await call("/locks");
+    let { locks } = await call("/locks");
+    // A new code has reached its lock but older ones are still there: remove them now.
+    const due = locks.filter(l => (l.codes || []).length > 1 && l.codes[0].state === "active");
+    if (due.length) {
+      await Promise.all(due.map(l => call("/tidy", { lock: l.id }).catch(() => {})));
+      ({ locks } = await call("/locks"));
+    }
     if (!locks.length) { app.innerHTML = `<div class="card">ما فيه أقفال مربوطة بالحساب.</div>`; return; }
     app.innerHTML = locks.map(card).join("");
     locks.forEach(l => bind(l));
