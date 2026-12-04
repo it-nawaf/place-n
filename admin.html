@@ -769,7 +769,13 @@ async function ghCalInfo(){try{var r=await fetch(ghUrl("/actions/workflows/calen
 function loginHTML(msg){return '<div class="wrap" style="max-width:520px;padding-block:60px;display:grid;gap:16px">'+logo('style="width:120px;height:36px"')+'<h1 style="font-size:24px">إدارة place.n</h1><p class="note" style="font-size:14px">أدخل مفتاح GitHub الخاص بك مرة واحدة على هذا الجهاز. يُحفظ في هذا المتصفح فقط.</p><label class="fld"><span>مفتاح GitHub</span><input id="gh-token" type="password" dir="ltr" autocomplete="off" placeholder="github_pat_…"></label>'+(msg?'<p class="status err">'+esc(msg)+'</p>':'')+'<button class="btn pri" data-act="ghlogin" style="justify-self:start">دخول</button></div>'}
 async function ghLogin(){var v=(document.getElementById("gh-token")||{}).value||"";v=v.trim();if(!v)return;GH.token=v;
   try{var d=await ghGetData();try{localStorage.setItem(GH.KEY,v)}catch(e){}start(d)}catch(e){GH.token=null;app.innerHTML=loginHTML(e&&e.code==="auth"?"المفتاح غير صحيح أو لا يملك صلاحية على المستودع.":"تعذّر الاتصال بـ GitHub. حاول مرة أخرى.")}}
-function start(d){GH.base=JSON.parse(JSON.stringify(d));DATA=d;CAP.canEdit=true;CAP.artifact=true;render();openAdmin();ghCalInfo()}
+function start(d){GH.base=JSON.parse(JSON.stringify(d));DATA=d;CAP.canEdit=true;CAP.artifact=true;render();openAdmin();ghCalInfo();liveSync()}
+/* Booked nights straight from the live calendar Worker (same as the public site), not the copy in data.json that
+   GitHub refreshes only every few hours. Applied to the saved copy too, so it never counts as an edit. */
+function liveSync(){fetch("https://placen-cal.blue-hill-91f0.workers.dev/",{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){
+  if(!j||!j.apts)return;var ch=false;
+  [DATA,draft,GH.base].forEach(function(o){if(o&&o.apts)o.apts.forEach(function(a){var l=j.apts[a.id];if(l&&JSON.stringify(l)!==JSON.stringify(a.sync||[])){a.sync=l;ch=true}})});
+  if(!ch)return;render();if(draft)renderAdmin()}).catch(function(){})}
 /* ---------- events ---------- */
 document.addEventListener("click",function(e){
   if(S.dp&&!e.target.closest(".dpop,.dbtn")&&!draft&&!S.open){S.dp=null;render()}
