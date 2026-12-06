@@ -1715,9 +1715,12 @@
    "sync": [
     "2026-12-03",
     "2026-12-04",
-    "2026-12-05"
+    "2026-12-05",
+    "2026-12-06",
+    "2026-12-10",
+    "2026-12-11"
    ],
-   "syncAt": "4 ديسمبر، 11:57 ص",
+   "syncAt": "6 ديسمبر، 11:53 م",
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: a living room and three fully equipped bedrooms, plus a coffee bar, a full kitchen and two bathrooms.\nLocated in Al Rayyan. A warm, homely setting that offers comfort, privacy and everything you need."
   },
   {
@@ -2129,9 +2132,10 @@
    "reviews": 99,
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
-    "2026-12-05"
+    "2026-12-05",
+    "2026-12-06"
    ],
-   "syncAt": "6 ديسمبر، 1:51 ص",
+   "syncAt": "6 ديسمبر، 11:53 م",
    "unit": "177658",
    "desc_en": "A luxury apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom."
   },
@@ -2391,10 +2395,9 @@
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
     "2026-12-04",
-    "2026-12-05",
-    "2026-12-06"
+    "2026-12-05"
    ],
-   "syncAt": "6 ديسمبر، 3:36 م",
+   "syncAt": "6 ديسمبر، 11:53 م",
    "desc_en": "A luxury apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom."
   },
   {
@@ -3609,6 +3612,7 @@
     "2026-12-04",
     "2026-12-05",
     "2026-12-06",
+    "2026-12-07",
     "2026-12-10",
     "2026-12-11",
     "2027-06-27",
@@ -3775,7 +3779,7 @@
     "2027-12-05",
     "2027-12-06"
    ],
-   "syncAt": "6 ديسمبر، 6:38 ص",
+   "syncAt": "6 ديسمبر، 11:53 م",
    "halls": 1,
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom.\nA warm, homely setting that offers comfort, privacy and everything you need."
   },
@@ -4324,9 +4328,10 @@
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
     "2026-12-04",
-    "2026-12-05"
+    "2026-12-05",
+    "2026-12-06"
    ],
-   "syncAt": "5 ديسمبر، 3:13 ص",
+   "syncAt": "6 ديسمبر، 11:53 م",
    "rating": "9.9",
    "unit": "204745",
    "halls": 1,
