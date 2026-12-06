@@ -2391,9 +2391,10 @@
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
     "2026-12-04",
-    "2026-12-05"
+    "2026-12-05",
+    "2026-12-06"
    ],
-   "syncAt": "5 ديسمبر، 3:13 ص",
+   "syncAt": "6 ديسمبر، 3:36 م",
    "desc_en": "A luxury apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom."
   },
   {
@@ -4602,9 +4603,17 @@
    "ical": "https://gathern.co/ical/687212o5lD7tAj.ics",
    "booked": [],
    "sync": [
-    "2026-12-05"
+    "2026-12-05",
+    "2026-12-06",
+    "2026-12-07",
+    "2026-12-08",
+    "2026-12-09",
+    "2026-12-10",
+    "2026-12-11",
+    "2026-12-12",
+    "2026-12-13"
    ],
-   "syncAt": "6 ديسمبر، 1:51 ص",
+   "syncAt": "6 ديسمبر، 3:36 م",
    "rating": "9.9",
    "reviews": 112,
    "halls": 1,
