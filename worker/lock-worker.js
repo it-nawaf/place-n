@@ -8,7 +8,8 @@
 //   TUYA_ID      Access ID from the Tuya project
 //   TUYA_SECRET  Access Secret from the Tuya project
 //   ADMIN_KEY    the password the codes page asks for (yours)
-//   WIFI_NAME, WIFI_PASS  optional: the Wi-Fi shown in the guest message (kept here, not in the public site)
+//   WIFI_NAME, WIFI_PASS  optional: default Wi-Fi for the guest message (kept here, not in the public site)
+// Binding (Settings -> Bindings): KV namespace named KV, to keep each apartment's own Wi-Fi set from the page.
 //   STAFF_KEY    optional: a second password for staff, same rights; change it any time without touching yours
 //
 //   GET  /locks          -> {locks:[{id,name,online,codes:[...]}]}
@@ -45,7 +46,18 @@ export default {
     const path = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
     try {
       if (request.method === "GET" && path === "/locks")
-        return out({ locks: await listLocks(env), wifi: { name: env.WIFI_NAME || "", pass: env.WIFI_PASS || "" } });
+        return out({ locks: await listLocks(env), wifi: { name: env.WIFI_NAME || "", pass: env.WIFI_PASS || "" },
+                     wifiByLock: await wifiAll(env), store: !!env.KV });
+      if (request.method === "POST" && path === "/wifi") {
+        if (!env.KV) return out({ error: "store", msg: "التخزين غير مربوط في Cloudflare (KV)" }, 500);
+        const body = await request.json().catch(() => ({}));
+        const lock = String(body.lock || "");
+        if (!/^[a-z0-9]{10,40}$/i.test(lock)) return out({ error: "lock", msg: "قفل غير معروف" }, 400);
+        const name = String(body.name || "").trim().slice(0, 64), pass = String(body.pass || "").trim().slice(0, 64);
+        if (!name && !pass) await env.KV.delete("wifi:" + lock);
+        else await env.KV.put("wifi:" + lock, JSON.stringify({ name, pass }));
+        return out({ ok: true });
+      }
       if (request.method === "POST" && (path === "/code" || path === "/tidy" || path === "/delete")) {
         const body = await request.json().catch(() => ({}));
         const lock = String(body.lock || "");
@@ -158,6 +170,19 @@ async function removeOne(env, lock, id) {
   if (!p) return { error: "code", msg: "الرمز غير موجود" };
   await tuya(env, "DELETE", `/v1.0/devices/${lock}/door-lock/temp-passwords/${p.id}`);
   return { removed: 1 };
+}
+
+// Wi-Fi saved per lock from the codes page (Cloudflare KV, binding name KV).
+async function wifiAll(env) {
+  if (!env.KV) return {};
+  const outp = {};
+  let cursor;
+  do {
+    const r = await env.KV.list({ prefix: "wifi:", cursor });
+    await Promise.all(r.keys.map(async k => { try { outp[k.name.slice(5)] = JSON.parse(await env.KV.get(k.name)); } catch (e) {} }));
+    cursor = r.list_complete ? null : r.cursor;
+  } while (cursor);
+  return outp;
 }
 
 // ---------- helpers ----------

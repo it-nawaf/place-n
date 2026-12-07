@@ -33,7 +33,7 @@ button:disabled{opacity:.5;cursor:default}
 input{font:inherit;width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin:10px 0}
 .code{font-family:var(--f-display);font-size:40px;letter-spacing:.18em;direction:ltr;text-align:center;color:var(--gold-ink);margin:8px 0}
 .new{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
-.msg{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;margin:10px 0}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;margin:10px 0}
 .warn{color:var(--danger);font-size:13.5px}
 .okt{color:var(--ok);font-size:13.5px}
 .muted{color:var(--muted)}
@@ -45,6 +45,7 @@ button.sm{padding:6px 12px;font-size:13px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:10px;cursor:pointer}
 .chk input{width:auto;margin:4px 0 0}
 .cmsg{margin:6px 0 0;font-size:13.5px}
+.wifi{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.wifi input{margin:0;flex:1 1 140px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
 .top a{color:var(--gold-ink);font-size:13.5px;text-decoration:none}
 </style>
@@ -69,11 +70,13 @@ const fmt = s => new Date(s * 1000).toLocaleString("ar-SA-u-nu-latn-ca-gregory",
 // The message sent to the guest. Apartment details (district, location link) come from the site's data.json,
 // matched by the number in the lock's name (lock "110" -> "شقة 110"); the floor is the number's first digit.
 // The Wi-Fi comes from the Worker settings (WIFI_NAME / WIFI_PASS), so it is not in this public file.
-let APTS = [], WIFI = { name: "", pass: "" };
+let APTS = [], WIFI = { name: "", pass: "" }, WIFIS = {}, STORE = false;
+const wifiFor = id => { const w = WIFIS[id] || {}; return { name: w.name || WIFI.name, pass: w.pass || WIFI.pass }; };
 fetch("/data.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(d => { APTS = d.apts || []; }).catch(() => {});
 const num = s => (String(s || "").match(/\d{3}/) || [])[0] || "";
 function aptOf(lockName) { const n = num(lockName); return n ? APTS.find(a => num(a.name) === n) : null; }
-const MESSAGE = (lockName, code, to) => {
+const MESSAGE = (lockName, code, to, wifi) => {
+  wifi = wifi || WIFI;
   const a = aptOf(lockName), n = num(lockName) || lockName;
   const hay = a ? String(a.district || "").replace(/^حي\s*/, "") : "";
   const floor = /^\d{3}$/.test(n) ? String(+n[0]) : "—";
@@ -89,10 +92,10 @@ ${a && a.map ? `لوكيشن شقة ${hay}\n\n${a.map}\n\n` : ""}الدور : ( 
 ${code}#
 
 اسم شبكه الانترنت 🛜 :
-${WIFI.name || "—"}
+${wifi.name || "—"}
 
 الرقم السري 🛜:
-\u200F${WIFI.pass || "—"}
+\u200F${wifi.pass || "—"}
 
 🚩 للتذكير فقط :-
 1- موعد الدخول الساعة 04:00 عصراً
@@ -140,8 +143,8 @@ async function load() {
   document.getElementById("out").hidden = false;
   if (!app.querySelector(".card")) app.innerHTML = `<p class="muted">جاري التحميل…</p>`;
   try {
-    let { locks, wifi } = await call("/locks");
-    if (wifi) WIFI = wifi;
+    let { locks, wifi, wifiByLock, store } = await call("/locks");
+    if (wifi) WIFI = wifi; WIFIS = wifiByLock || {}; STORE = !!store;
     // A new guest code has reached its lock but older guest codes are still there: remove them now.
     const due = locks.filter(l => guest(l).length > 1 && guest(l)[0].state === "active");
     if (due.length) {
@@ -179,7 +182,8 @@ function bind(l) {
   const box = document.getElementById("c-" + l.id), out = box.querySelector(".out"), note = box.querySelector(".note");
   const panel = () => {
     const c = guest(l)[0], code = codeOf(l, c);
-    const text = code ? MESSAGE(l.name, code, c.to) : "";
+    const text = code ? MESSAGE(l.name, code, c.to, wifiFor(l.id)) : "";
+    const w = WIFIS[l.id] || {};
     const rows = (l.codes || []).map(x => {
       const shown = codeOf(l, x);
       return `<div class="crow"><div><b dir="ltr">${shown ? esc(shown) : "••••••"}</b> <span class="muted">· ${KIND[x.kind] || ""}${x.kind === "other" ? ` (${esc(x.name)})` : ""} · ${STATE[x.state] || ""} · ينتهي ${fmt(x.to)}</span></div>
@@ -191,6 +195,11 @@ function bind(l) {
         : `<p class="muted" style="margin:0">${c ? "رمز الضيف الحالي انشأ قبل التحديث، فما نقدر نعرض أرقامه." : "ما فيه رمز ضيف حاليًا. اضغط «رمز جديد»."}</p>`}
       <h3>كل الرموز على القفل</h3>
       ${rows || `<p class="muted" style="margin:0">ما فيه رموز مؤقتة.</p>`}
+      <h3>الواي فاي لهذي الشقة</h3>
+      ${STORE ? `<div class="wifi"><input data-wn placeholder="اسم الشبكة${WIFI.name ? ` (الافتراضي: ${esc(WIFI.name)})` : ""}" value="${esc(w.name || "")}" dir="auto">
+        <input data-wp placeholder="الرقم السري${WIFI.pass ? " (الافتراضي)" : ""}" value="${esc(w.pass || "")}" dir="ltr">
+        <button class="ghost" data-wsave>حفظ</button></div><p class="wmsg muted" style="margin:4px 0 0;font-size:13px">إذا تركتها فاضية تُستخدم الشبكة الافتراضية.</p>`
+        : `<p class="muted" style="margin:0;font-size:13.5px">لحفظ واي فاي لكل شقة، اربط تخزين KV في Cloudflare. الحين تُستخدم الشبكة الافتراضية.</p>`}
       <h3>رمز من اختيارك</h3>
       <div class="custom"><input data-code inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="٦ أرقام" dir="ltr">
         <button data-add ${l.online ? "" : "disabled"}>إضافة</button></div>
@@ -216,6 +225,16 @@ function bind(l) {
       }
       catch (e) { if (e.message !== "key") { btn.textContent = "تعذّر"; out.querySelector(".cmsg").innerHTML = `<span class="warn">${esc(e.message)}</span>`; } }
     });
+    const ws = out.querySelector("[data-wsave]");
+    if (ws) ws.onclick = async () => {
+      const name = out.querySelector("[data-wn]").value.trim(), pass = out.querySelector("[data-wp]").value.trim();
+      ws.disabled = true; ws.textContent = "…";
+      try {
+        await call("/wifi", { lock: l.id, name, pass });
+        if (name || pass) WIFIS[l.id] = { name, pass }; else delete WIFIS[l.id];
+        panel(); const m = out.querySelector(".wmsg"); if (m) { m.className = "wmsg okt"; m.textContent = "انحفظ ✓ والرسالة تحدّثت."; }
+      } catch (e) { if (e.message !== "key") { ws.disabled = false; ws.textContent = "حفظ"; const m = out.querySelector(".wmsg"); if (m) { m.className = "wmsg warn"; m.textContent = e.message; } } }
+    };
     const inp = out.querySelector("[data-code]");
     inp.oninput = () => { inp.value = inp.value.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "").slice(0, 6); };
     out.querySelector("[data-add]").onclick = () => {
