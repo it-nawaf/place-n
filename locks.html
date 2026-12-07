@@ -45,7 +45,6 @@ button.sm{padding:6px 12px;font-size:13px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:10px;cursor:pointer}
 .chk input{width:auto;margin:4px 0 0}
 .cmsg{margin:6px 0 0;font-size:13.5px}
-.photo{display:flex;gap:12px;align-items:center;margin:0 0 12px}.photo img{width:64px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
 .send{display:flex;gap:8px;align-items:center;margin:0 0 10px}.send input{margin:0;flex:1;letter-spacing:.05em}
 .send button{background:#1f7a4d;color:#fff;white-space:nowrap}
 .wbox{margin:16px 0 0;font-size:14px}.wbox summary{cursor:pointer;color:var(--muted);list-style:none;padding:6px 0}
@@ -118,12 +117,6 @@ ${wifi.name || "—"}
 
 (وإذا احتجت اي شيء لا تتردد في التواصل معنا)`;
 };
-// Building photo sent after the code message, with its own caption. Add the other buildings here.
-const BUILDINGS = [
-  { img: "/img/b/qurtubah.jpg", page: "https://place-n.com/b/qurtubah/", apts: ["005", "108", "109", "110", "111"] },
-];
-const PHOTO_TEXT = "صورة العمارة 🏢";
-const buildingOf = lockName => { const n = num(lockName); return BUILDINGS.find(b => b.apts.includes(n)); };
 const STATE = { active: "يعمل", sending: "في طريقه للقفل", removing: "يُحذف (ينحذف أول ما يصحى القفل)", other: "—" };
 
 async function call(path, body) {
@@ -207,9 +200,7 @@ function bind(l) {
     out.innerHTML = `<div class="new">
       ${code ? `<div class="code">${esc(code)}</div><div class="msg short">${esc(text)}</div>
         <button class="more" data-more>عرض الرسالة كاملة ▾</button>
-        <div class="send"><input data-ph inputmode="tel" placeholder="رقم جوال الضيف" dir="auto"><button data-wa>إرسال واتساب</button></div>
-        ${buildingOf(l.name) ? `<div class="photo"><img src="${buildingOf(l.name).img}" alt="صورة العمارة"><div><button class="ghost" data-photo>إرسال صورة العمارة</button>
-          <p class="muted" style="margin:4px 0 0;font-size:12.5px">يفتح محادثة نفس الرقم، وتظهر الصورة تحت الرسالة.</p></div></div>` : ""}
+        <div class="send"><input data-ph inputmode="tel" placeholder="جوال الضيف 05xxxxxxxx" dir="ltr"><button data-wa>إرسال واتساب</button></div>
         <div class="row"><button class="ghost" data-copy>نسخ الرسالة</button><button class="ghost" data-reload>تحديث الحالة</button></div>`
         : `<p class="muted" style="margin:0">${c ? "رمز الضيف الحالي انشأ قبل التحديث، فما نقدر نعرض أرقامه." : "ما فيه رمز ضيف حاليًا. اضغط «رمز جديد»."}</p>`}
       <h3>كل الرموز على القفل</h3>
@@ -229,23 +220,13 @@ function bind(l) {
     if (cp) cp.onclick = async e => { try { await navigator.clipboard.writeText(text); e.target.textContent = "تم النسخ ✓"; } catch (err) { e.target.textContent = "انسخها يدويًا"; } };
     const more = out.querySelector("[data-more]");
     if (more) more.onclick = () => { const m = out.querySelector(".msg"); const open = m.classList.toggle("short") === false; more.textContent = open ? "إخفاء ▴" : "عرض الرسالة كاملة ▾"; };
-    const phoneNum = () => {
-      const raw = out.querySelector("[data-ph]").value.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
-      return raw.startsWith("00") ? raw.slice(2) : raw.startsWith("05") ? "966" + raw.slice(1) : raw.startsWith("5") && raw.length === 9 ? "966" + raw : raw;
-    };
     // Opens WhatsApp (whichever account is on this device) with the message ready for this number; you press send.
     const wa = out.querySelector("[data-wa]");
     if (wa) wa.onclick = () => {
-      const n = phoneNum();
+      const raw = out.querySelector("[data-ph]").value.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
+      const n = raw.startsWith("00") ? raw.slice(2) : raw.startsWith("05") ? "966" + raw.slice(1) : raw.startsWith("5") && raw.length === 9 ? "966" + raw : raw;
       if (n.length < 9) { out.querySelector("[data-ph]").focus(); return; }
       window.open("https://wa.me/" + n + "?text=" + encodeURIComponent(text), "_blank");
-    };
-    // Second message: caption + the building page; WhatsApp shows the building photo as a large preview.
-    const bld = buildingOf(l.name), ph = out.querySelector("[data-photo]");
-    if (ph) ph.onclick = () => {
-      const n = phoneNum();
-      if (n.length < 9) { out.querySelector("[data-ph]").focus(); return; }
-      window.open("https://wa.me/" + n + "?text=" + encodeURIComponent(PHOTO_TEXT + "\n" + bld.page), "_blank");
     };
     const rl = out.querySelector("[data-reload]");
     if (rl) rl.onclick = async () => {
