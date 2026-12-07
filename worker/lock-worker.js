@@ -48,6 +48,12 @@ export default {
       if (request.method === "GET" && path === "/locks")
         return out({ locks: await listLocks(env), wifi: { name: env.WIFI_NAME || "", pass: env.WIFI_PASS || "" },
                      wifiByLock: await wifiAll(env), store: !!env.KV });
+      if (request.method === "POST" && path === "/debug") {
+        const body = await request.json().catch(() => ({}));
+        const lock = String(body.lock || "");
+        if (!/^[a-z0-9]{10,40}$/i.test(lock)) return out({ error: "lock", msg: "قفل غير معروف" }, 400);
+        return out(await debugLock(env, lock));
+      }
       if (request.method === "POST" && path === "/wifi") {
         if (!env.KV) return out({ error: "store", msg: "التخزين غير مربوط في Cloudflare (KV)" }, 500);
         const body = await request.json().catch(() => ({}));
@@ -205,6 +211,23 @@ function batteryOf(status) {
   const lv = get("battery_state") || get("battery_status");
   if (typeof lv === "string") return { level: lv, low: /low|poweroff/i.test(lv) };
   return null;
+}
+
+// Raw facts about one lock, for finding out why it misbehaves. Keys, IPs and account ids are left out.
+async function debugLock(env, lock) {
+  const drop = o => { if (!o || typeof o !== "object") return o;
+    const c = { ...o }; ["local_key", "ip", "uid", "owner_id", "lat", "lon", "asset_id", "ip_address"].forEach(k => delete c[k]); return c; };
+  const safe = async f => { try { return await f(); } catch (e) { return { error: String(e.message || e) }; } };
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    now,
+    device: drop(await safe(() => tuya(env, "GET", `/v1.0/devices/${lock}`))),
+    sub_of: await safe(async () => { const d = await tuya(env, "GET", `/v1.0/devices/${lock}`); return d && d.gateway_id ? drop(await tuya(env, "GET", `/v1.0/devices/${d.gateway_id}`)) : null; }),
+    status: await safe(() => tuya(env, "GET", `/v1.0/devices/${lock}/status`)),
+    temp_valid: await safe(() => tuya(env, "GET", `/v1.0/devices/${lock}/door-lock/temp-passwords?valid=true`)),
+    temp_invalid: await safe(() => tuya(env, "GET", `/v1.0/devices/${lock}/door-lock/temp-passwords?valid=false`)),
+    logs: await safe(() => tuya(env, "GET", `/v1.0/devices/${lock}/logs?type=7&start_time=${(now - 86400) * 1000}&end_time=${now * 1000}&size=30`)),
+  };
 }
 
 // ---------- helpers ----------

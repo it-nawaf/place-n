@@ -51,6 +51,7 @@ button.sm{padding:6px 12px;font-size:13px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:10px;cursor:pointer}
 .chk input{width:auto;margin:4px 0 0}
 .cmsg{margin:6px 0 0;font-size:13.5px}
+.dbg{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;max-height:260px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0 0}
 .stuck{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:13.5px;color:var(--muted);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .tools{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0 12px}
 .tools .more{margin:0;padding:4px 2px;flex:1;justify-content:center;white-space:nowrap}
@@ -270,6 +271,7 @@ function bind(l) {
         <button class="ghost" data-wsave>حفظ</button></div><p class="wmsg muted" style="margin:4px 0 0;font-size:13px">إذا تركتها فاضية تُستخدم الشبكة الافتراضية.</p>`
         : `<p class="muted" style="margin:0;font-size:13.5px">لحفظ واي فاي لكل شقة، اربط تخزين KV في Cloudflare. الحين تُستخدم الشبكة الافتراضية.</p>`}
       </details>
+      <p style="margin:14px 0 0;text-align:center"><button class="ghost sm" data-debug>تشخيص القفل</button></p><pre class="dbg" hidden></pre>
       <h3>رمز من اختيارك</h3>
       <div class="custom"><input data-code inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="٦ أرقام" dir="ltr">
         <button data-add ${l.online ? "" : "disabled"}>إضافة</button></div>
@@ -314,6 +316,17 @@ function bind(l) {
         if (name || pass) WIFIS[l.id] = { name, pass }; else delete WIFIS[l.id];
         panel(); const d = out.querySelector(".wbox"); if (d) d.open = true; const m = out.querySelector(".wmsg"); if (m) { m.className = "wmsg okt"; m.textContent = "انحفظ ✓ والرسالة تحدّثت."; }
       } catch (e) { if (e.message !== "key") { ws.disabled = false; ws.textContent = "حفظ"; const m = out.querySelector(".wmsg"); if (m) { m.className = "wmsg warn"; m.textContent = e.message; } } }
+    };
+    const db = out.querySelector("[data-debug]");
+    if (db) db.onclick = async () => {
+      db.disabled = true; db.textContent = "جاري…";
+      try {
+        const r = await call("/debug", { lock: l.id });
+        const txt = JSON.stringify({ lock: l.name, ...r }, null, 1);
+        const pre = out.querySelector(".dbg"); pre.hidden = false; pre.textContent = txt;
+        try { await navigator.clipboard.writeText(txt); db.textContent = "تم النسخ ✓ أرسله لي"; } catch (e) { db.textContent = "انسخ النص تحت"; }
+      } catch (e) { if (e.message !== "key") db.textContent = "تعذّر: " + e.message; }
+      db.disabled = false;
     };
     const inp = out.querySelector("[data-code]");
     inp.oninput = () => { inp.value = inp.value.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "").slice(0, 6); };
