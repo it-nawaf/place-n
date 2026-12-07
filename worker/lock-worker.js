@@ -7,7 +7,8 @@
 // Settings (Cloudflare -> this Worker -> Settings -> Variables and Secrets), all of type Secret:
 //   TUYA_ID      Access ID from the Tuya project
 //   TUYA_SECRET  Access Secret from the Tuya project
-//   ADMIN_KEY    the password the codes page asks for
+//   ADMIN_KEY    the password the codes page asks for (yours)
+//   STAFF_KEY    optional: a second password for staff, same rights; change it any time without touching yours
 //
 //   GET  /locks          -> {locks:[{id,name,online,codes:[...]}]}
 //   POST /code {lock, code?, keep?} -> {code, from, to, state, removed}   (code: your own 6 digits; keep: leave other codes)
@@ -36,7 +37,9 @@ export default {
     });
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     if (!env.TUYA_ID || !env.TUYA_SECRET || !env.ADMIN_KEY) return out({ error: "setup", msg: "الإعدادات ناقصة في Cloudflare" }, 500);
-    if (!same(request.headers.get("X-Key") || "", env.ADMIN_KEY)) return out({ error: "key", msg: "كلمة المرور غير صحيحة" }, 401);
+    const given = request.headers.get("X-Key") || "";
+    const okKey = same(given, env.ADMIN_KEY) || (!!env.STAFF_KEY && same(given, env.STAFF_KEY));
+    if (!okKey) return out({ error: "key", msg: "كلمة المرور غير صحيحة" }, 401);
 
     const path = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
     try {
