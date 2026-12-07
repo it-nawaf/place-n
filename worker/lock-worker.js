@@ -64,7 +64,7 @@ export default {
         else await env.KV.put("wifi:" + lock, JSON.stringify({ name, pass }));
         return out({ ok: true });
       }
-      if (request.method === "POST" && (path === "/code" || path === "/tidy" || path === "/delete")) {
+      if (request.method === "POST" && (path === "/code" || path === "/tidy" || path === "/delete" || path === "/resend")) {
         const body = await request.json().catch(() => ({}));
         const lock = String(body.lock || "");
         if (!/^[a-z0-9]{10,40}$/i.test(lock)) return out({ error: "lock", msg: "قفل غير معروف" }, 400);
@@ -73,6 +73,7 @@ export default {
         if (!me) return out({ error: "lock", msg: "القفل غير موجود في الحساب" }, 404);
         if (path === "/tidy") return out(await tidy(env, lock));
         if (path === "/delete") { const r = await removeOne(env, lock, body.id); return out(r, r.error ? 400 : 200); }
+        if (path === "/resend") { const r = await resendCode(env, me, body.id); return out(r, r.error ? 400 : 200); }
         const custom = body.code ? String(body.code).trim() : "";
         const r = await newCode(env, me, custom, !!body.keep);
         return out(r, r.error ? 400 : 200);
@@ -130,37 +131,51 @@ function phaseName(p) {
   return p === 2 ? "active" : p === 1 ? "sending" : p === 5 || p === 6 ? "removing" : "other";
 }
 
-async function newCode(env, lock, custom, keep) {
+async function newCode(env, lock, custom, keep, resend) {
   const before = await allCodes(env, lock.id);
   if (custom) {
     if (!/^\d{6}$/.test(custom)) return { error: "code", msg: "الرمز لازم يكون ٦ أرقام" };
-    if (before.some(p => p.code === custom)) return { error: "code", msg: "هذا الرمز موجود على القفل" };
+    if (!resend && before.some(p => p.code === custom)) return { error: "code", msg: "هذا الرمز موجود على القفل" };
   }
   const code = custom || pickCode(before);
-  const now = Math.floor(Date.now() / 1000) - 60;           // a minute early, so it works right away
-  const to = plusOneMonth(now + 60);
-  const ticket = await tuya(env, "POST", `/v1.0/devices/${lock.id}/door-lock/password-ticket`);
-  const key = await ticketKey(ticket.ticket_key, env.TUYA_SECRET);
-  const made = await tuya(env, "POST", `/v1.0/devices/${lock.id}/door-lock/temp-password`, {
-    name: (keep ? KEPT : PREFIX) + code + "-" + stamp(now + 60),   // pn-123456-1204-1640 (≤ 20): lets the page show the code later
-    password: await encrypt(code, key),
-    password_type: "ticket",
-    ticket_id: ticket.ticket_id,
-    effective_time: now,
-    invalid_time: to,
-  });
-  const newId = made.id;
-  // Wait up to ~20 s for the lock to confirm, then remove the older guest codes.
-  let state = "sending";
-  for (let i = 0; i < 7; i++) {
-    await sleep(3000);
-    const mine = (await allCodes(env, lock.id)).find(p => p.id === newId);
-    if (mine) state = mine.state;
-    if (state === "active") break;
+  // The gateway sends a new code to the lock once; if the lock misses it (asleep, busy), Tuya never tries
+  // again and the code stays "on its way" for good. So: wait ~20 s, and if it has not arrived, withdraw it
+  // and send the same code again, up to 3 times.
+  let newId = null, state = "sending", from = 0, to = 0;
+  for (let attempt = 0; attempt < 3 && state !== "active"; attempt++) {
+    if (newId) { try { await tuya(env, "DELETE", `/v1.0/devices/${lock.id}/door-lock/temp-passwords/${newId}`); } catch (e) {} }
+    const now = Math.floor(Date.now() / 1000) - 60;         // a minute early, so it works right away
+    from = now + 60; to = plusOneMonth(from);
+    const ticket = await tuya(env, "POST", `/v1.0/devices/${lock.id}/door-lock/password-ticket`);
+    const key = await ticketKey(ticket.ticket_key, env.TUYA_SECRET);
+    const made = await tuya(env, "POST", `/v1.0/devices/${lock.id}/door-lock/temp-password`, {
+      name: (keep ? KEPT : PREFIX) + code + "-" + stamp(from),   // pn-123456-1204-1640 (≤ 20): lets the page show the code later
+      password: await encrypt(code, key),
+      password_type: "ticket",
+      ticket_id: ticket.ticket_id,
+      effective_time: now,
+      invalid_time: to,
+      time_zone: "Asia/Riyadh",                            // as the Smart Life app sends it
+    });
+    newId = made.id; state = "sending";
+    for (let i = 0; i < 7; i++) {
+      await sleep(3000);
+      const mine = (await allCodes(env, lock.id)).find(p => p.id === newId);
+      if (mine) state = mine.state;
+      if (state === "active") break;
+    }
   }
   let removed = 0;
   if (state === "active" && !keep) removed = await removeOlder(env, lock.id, newId);
-  return { code, id: newId, from: now + 60, to, state, removed, keep: !!keep, lock: lock.name };
+  return { code, id: newId, from, to, state, removed, keep: !!keep, lock: lock.name };
+}
+
+// A code stuck "on its way": withdraw it and send the same digits again.
+async function resendCode(env, lock, id) {
+  const p = (await allCodes(env, lock.id)).find(x => String(x.id) === String(id));
+  if (!p || !p.code) return { error: "code", msg: "الرمز غير موجود" };
+  try { await tuya(env, "DELETE", `/v1.0/devices/${lock.id}/door-lock/temp-passwords/${p.id}`); } catch (e) {}
+  return newCode(env, lock, p.code, p.kind === "kept", true);
 }
 
 async function tidy(env, lock) {

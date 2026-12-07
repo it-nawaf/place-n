@@ -52,7 +52,7 @@ button.sm{padding:6px 12px;font-size:13px}
 .chk input{width:auto;margin:4px 0 0}
 .cmsg{margin:6px 0 0;font-size:13.5px}
 .dbg{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;max-height:260px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0 0}
-.stuck{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:13.5px;color:var(--muted);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.sbtns{display:flex;gap:8px;flex-wrap:wrap}.stuck{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:13.5px;color:var(--muted);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .tools{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0 12px}
 .tools .more{margin:0;padding:4px 2px;flex:1;justify-content:center;white-space:nowrap}
 .tools .ghost{padding:9px 10px;font-size:14px;white-space:nowrap}
@@ -243,8 +243,8 @@ function card(l) {
       <button data-new ${l.online ? "" : "disabled"}>رمز جديد</button></div>
     <div class="meta">${c ? `رمز الضيف${known ? `: <b dir="ltr">${esc(known)}</b>` : ""} · ${STATE[c.state] || ""} · ينتهي <b>${fmt(c.to)}</b>${old > 0 ? ` · <span class="warn">${old} رمز قديم لسه ما انحذف</span>` : ""}`
       : "ما فيه رمز ضيف حاليًا"}${(l.codes || []).filter(c => c.state !== "removing").length ? ` · ${(l.codes || []).filter(c => c.state !== "removing").length} رمز على القفل` : ""}${l.online ? "" : ` · <span class="warn">القفل غير متصل</span>`}${l.err ? ` · <span class="warn">${esc(l.err)}</span>` : ""}</div>
-    ${old > 0 && c.state === "sending" ? `<div class="stuck">القفل ما أكّد وصول الرمز الجديد. إذا جرّبته على الباب واشتغل:
-      <button class="ghost sm" data-old>احذف القديم</button></div>` : ""}
+    ${c && c.state === "sending" ? `<div class="stuck"><span>الرمز ${known ? esc(known) + " " : ""}ما وصل للقفل للحين.${old > 0 ? " الرمز القديم شغّال لين يوصل." : ""}</span>
+      <span class="sbtns"><button class="ghost sm" data-resend>أعد الإرسال</button>${old > 0 ? `<button class="ghost sm" data-old>اشتغل؟ احذف القديم</button>` : ""}</span></div>` : ""}
     <div class="note"></div><div class="out"></div></div>`;
 }
 
@@ -360,11 +360,23 @@ function bind(l) {
     for (const x of olds) { try { await call("/delete", { lock: l.id, id: x.id }); gone[x.id] = Date.now(); } catch (err) {} }
     saveGone(); load();
   };
+  const rs = box.querySelector("[data-resend]");
+  if (rs) rs.onclick = async e => {
+    e.stopPropagation();
+    rs.disabled = true; rs.textContent = "جاري الإرسال… (حتى دقيقة)";
+    try {
+      const r = await call("/resend", { lock: l.id, id: guest(l)[0].id });
+      if (r.code && !r.keep) { last[l.id] = { id: r.id, code: r.code }; set(LAST, JSON.stringify(last)); }
+      await load();
+      const nb = document.querySelector(`#c-${l.id} .note`);
+      if (nb) nb.innerHTML = `<p class="${r.state === "active" ? "okt" : "warn"}" style="margin:10px 0 0">${r.state === "active" ? `وصل الرمز ${esc(r.code)} ويعمل الآن${r.removed ? " · انحذف القديم" : ""}` : "ما وصل بعد ٣ محاولات. شيّك على البوابة والقفل."}</p>`;
+    } catch (err) { if (err.message !== "key") { rs.disabled = false; rs.textContent = "أعد الإرسال"; } }
+  };
   const b = box.querySelector("[data-new]");
   const make = async (code, keep, btn) => {
     if (!keep && guest(l).length && !confirm(`رمز ${code ? "" : "جديد "}لـ ${l.name}؟ رمز الضيف الحالي بيتلغى.`)) return;
     const label = btn.textContent; btn.disabled = true; btn.textContent = "جاري…";
-    note.innerHTML = `<div class="new muted">ننشئ الرمز ونرسله للقفل، ممكن ياخذ حتى ٢٠ ثانية…</div>`;
+    note.innerHTML = `<div class="new muted">ننشئ الرمز ونرسله للقفل، وإذا ما وصل نعيد إرساله. ممكن ياخذ حتى دقيقة…</div>`;
     try {
       const r = await call("/code", { lock: l.id, ...(code ? { code } : {}), ...(keep ? { keep: true } : {}) });
       if (!keep) { last[l.id] = { id: r.id, code: r.code }; set(LAST, JSON.stringify(last)); }
