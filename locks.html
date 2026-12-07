@@ -51,6 +51,9 @@ button.sm{padding:6px 12px;font-size:13px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:10px;cursor:pointer}
 .chk input{width:auto;margin:4px 0 0}
 .cmsg{margin:6px 0 0;font-size:13.5px}
+.tools{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0 12px}
+.tools .more{margin:0;padding:4px 6px;flex:1;justify-content:center}
+.tools .ghost{padding:9px 12px;font-size:14px;white-space:nowrap}
 .batt{font-size:13px;color:var(--muted);margin-inline-start:10px;white-space:nowrap}.batt.low{color:var(--danger);font-weight:500}
 /* phone comfort: no zoom when typing (16px), finger-size targets, no double-tap delay */
 input{font-size:16px}
@@ -253,9 +256,8 @@ function bind(l) {
     }).join("");
     out.innerHTML = `<div class="new">
       ${code ? `<div class="code">${esc(code)}</div><div class="msg short">${esc(text)}</div>
-        <button class="more" data-more>عرض الرسالة كاملة ▾</button>
-        <div class="send"><input data-ph inputmode="tel" placeholder="رقم جوال الضيف" dir="auto"><button data-wa>إرسال واتساب</button></div>
-        <div class="row"><button class="ghost" data-copy>نسخ الرسالة</button><button class="ghost" data-reload>تحديث الحالة</button></div>`
+        <div class="tools"><button class="ghost" data-copy>نسخ الرسالة</button><button class="more" data-more>عرض الكل ▾</button><button class="ghost" data-reload>تحديث الحالة</button></div>
+        <div class="send"><input data-ph inputmode="tel" placeholder="رقم جوال الضيف" dir="auto"><button data-wa>إرسال واتساب</button></div>`
         : `<p class="muted" style="margin:0">${c ? "رمز الضيف الحالي انشأ قبل التحديث، فما نقدر نعرض أرقامه." : "ما فيه رمز ضيف حاليًا. اضغط «رمز جديد»."}</p>`}
       <h3>كل الرموز على القفل</h3>
       ${rows || `<p class="muted" style="margin:0">ما فيه رموز مؤقتة.</p>`}
@@ -273,7 +275,7 @@ function bind(l) {
     const cp = out.querySelector("[data-copy]");
     if (cp) cp.onclick = async e => { try { await navigator.clipboard.writeText(text); e.target.textContent = "تم النسخ ✓"; } catch (err) { e.target.textContent = "انسخها يدويًا"; } };
     const more = out.querySelector("[data-more]");
-    if (more) more.onclick = () => { const m = out.querySelector(".msg"); const open = m.classList.toggle("short") === false; more.textContent = open ? "إخفاء ▴" : "عرض الرسالة كاملة ▾"; };
+    if (more) more.onclick = () => { const m = out.querySelector(".msg"); const open = m.classList.toggle("short") === false; more.textContent = open ? "إخفاء ▴" : "عرض الكل ▾"; };
     // Opens WhatsApp (whichever account is on this device) with the message ready for this number; you press send.
     const wa = out.querySelector("[data-wa]");
     if (wa) wa.onclick = () => {
