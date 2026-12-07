@@ -1,0 +1,17 @@
+Mon Dec  7 13:01:17 UTC 2026
+== lock worker (no key, expect 401 key)
+{"error":"key","msg":"كلمة المرور غير صحيحة"} HTTP 401
+== lock worker CORS preflight
+HTTP 200 access-control-allow-origin: https://place-n.com
+== cal worker
+apts 20 at None empty []
+/ 200
+/locks.html 200
+/admin.html 200
+/booking/ 200
+/sultanah/ 200
+/data.json 200
+== live locks.html has new features
+5
+== live admin has liveSync
+1
