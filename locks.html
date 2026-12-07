@@ -6,6 +6,12 @@
 <meta name="robots" content="noindex, nofollow">
 <title>رموز الأبواب · place.n</title>
 <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png?v=8">
+<link rel="manifest" href="/locks.webmanifest?v=1">
+<meta name="theme-color" content="#181C21">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="رموز place.n">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
@@ -16,7 +22,7 @@
 :root[data-theme="dark"]{--bg:#181C21;--surface:#20252C;--line:#2E343C;--ink:#EEEAE0;--muted:#A3A39E;--gold:#C7B072;--gold-ink:#D4BE80;--gold-soft:#2A2A22;--btn:#C7B072;--btn-ink:#181C21;--danger:#E07B6F;--ok:#7CC3A0;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.7}
-.wrap{max-width:720px;margin:0 auto;padding:28px 16px 60px}
+.wrap{max-width:720px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) 16px calc(60px + env(safe-area-inset-bottom))}
 h1{font-family:var(--f-display);font-weight:400;font-size:26px;margin:0 0 4px}
 .sub{color:var(--muted);margin:0 0 24px;font-size:14px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
