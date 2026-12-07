@@ -45,6 +45,12 @@ button.sm{padding:6px 12px;font-size:13px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:10px;cursor:pointer}
 .chk input{width:auto;margin:4px 0 0}
 .cmsg{margin:6px 0 0;font-size:13.5px}
+.hays{display:grid;gap:12px}
+.hay{display:flex;justify-content:space-between;align-items:center;width:100%;padding:22px 20px;border-radius:16px;background:var(--surface);color:var(--ink);border:1px solid var(--line);text-align:right}
+.hay:hover{border-color:var(--gold)}
+.hn{font-family:var(--f-display);font-size:22px;font-weight:400}.hc{color:var(--muted);font-size:14px;font-weight:400}
+.back{background:none;color:var(--gold-ink);padding:4px 0;font-size:14px}
+.hayt{font-family:var(--f-display);font-weight:400;font-size:20px;margin:6px 0 14px}
 .send{display:flex;gap:8px;align-items:center;margin:0 0 10px}.send input{margin:0;flex:1;letter-spacing:.05em}
 .send button{background:#1f7a4d;color:#fff;white-space:nowrap}
 .wbox{margin:16px 0 0;font-size:14px}.wbox summary{cursor:pointer;color:var(--muted);list-style:none;padding:6px 0}
@@ -80,7 +86,7 @@ const fmt = s => new Date(s * 1000).toLocaleString("ar-SA-u-nu-latn-ca-gregory",
 // The Wi-Fi comes from the Worker settings (WIFI_NAME / WIFI_PASS), so it is not in this public file.
 let APTS = [], WIFI = { name: "", pass: "" }, WIFIS = {}, STORE = false;
 const wifiFor = id => { const w = WIFIS[id] || {}; return { name: w.name || WIFI.name, pass: w.pass || WIFI.pass }; };
-fetch("/data.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(d => { APTS = d.apts || []; }).catch(() => {});
+const aptsReady = fetch("/data.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(d => { APTS = d.apts || []; }).catch(() => {});
 const num = s => (String(s || "").match(/\d{3}/) || [])[0] || "";
 function aptOf(lockName) { const n = num(lockName); return n ? APTS.find(a => num(a.name) === n) : null; }
 const MESSAGE = (lockName, code, to, wifi) => {
@@ -147,6 +153,32 @@ let gone = {};
 try { gone = JSON.parse(get(GONE) || "{}") } catch (e) {}
 const saveGone = () => set(GONE, JSON.stringify(gone));
 
+// Districts first: the page opens on one tile per district; tapping one lists its apartments.
+const HAYS = ["قرطبة", "سلطانة", "الريان"];
+const OTHER = "أخرى";
+let LOCKS = [], hay = null;
+try { hay = sessionStorage.getItem("pn-lock-hay") || null; } catch (e) {}
+const hayOf = l => { const a = aptOf(l.name); return a ? String(a.district || "").replace(/^حي\s*/, "") : OTHER; };
+function show() {
+  const groups = {};
+  LOCKS.forEach(l => { (groups[hayOf(l)] = groups[hayOf(l)] || []).push(l); });
+  const order = [...HAYS.filter(h => groups[h]), ...Object.keys(groups).filter(h => !HAYS.includes(h))];
+  if (hay && !groups[hay]) hay = null;
+  if (!hay) {
+    app.innerHTML = `<div class="hays">${order.map(h => {
+      const ls = groups[h], off = ls.filter(l => !l.online).length;
+      return `<button class="hay" data-hay="${esc(h)}"><span class="hn">${esc(h)}</span>
+        <span class="hc">${ls.length} ${ls.length === 1 ? "شقة" : ls.length <= 10 ? "شقق" : "شقة"}${off ? ` · <span class="warn">${off} غير متصل</span>` : ""}</span></button>`;
+    }).join("")}</div>`;
+    app.querySelectorAll("[data-hay]").forEach(b => b.onclick = () => { hay = b.dataset.hay; try { sessionStorage.setItem("pn-lock-hay", hay); } catch (e) {} show(); scrollTo(0, 0); });
+    return;
+  }
+  const list = groups[hay];
+  app.innerHTML = `<button class="back" data-back>→ كل الأحياء</button><h2 class="hayt">${esc(hay)}</h2>` + list.map(card).join("");
+  app.querySelector("[data-back]").onclick = () => { hay = null; try { sessionStorage.removeItem("pn-lock-hay"); } catch (e) {} show(); };
+  list.forEach(l => bind(l));
+}
+
 async function load() {
   document.getElementById("out").hidden = false;
   if (!app.querySelector(".card")) app.innerHTML = `<p class="muted">جاري التحميل…</p>`;
@@ -165,8 +197,9 @@ async function load() {
     for (const id in gone) if (!seen.has(id) || now - gone[id] > 864e5) delete gone[id];   // gone from the lock, or a day old
     saveGone();
     if (!locks.length) { app.innerHTML = `<div class="card">ما فيه أقفال مربوطة بالحساب.</div>`; return; }
-    app.innerHTML = locks.map(card).join("");
-    locks.forEach(l => bind(l));
+    await aptsReady;
+    LOCKS = locks;
+    show();
   } catch (e) { if (e.message !== "key") app.innerHTML = `<div class="card warn">${esc(e.message)}</div>`; }
 }
 
@@ -200,7 +233,7 @@ function bind(l) {
     out.innerHTML = `<div class="new">
       ${code ? `<div class="code">${esc(code)}</div><div class="msg short">${esc(text)}</div>
         <button class="more" data-more>عرض الرسالة كاملة ▾</button>
-        <div class="send"><input data-ph inputmode="tel" placeholder="جوال الضيف 05xxxxxxxx" dir="ltr"><button data-wa>إرسال واتساب</button></div>
+        <div class="send"><input data-ph inputmode="tel" placeholder="رقم جوال الضيف" dir="auto"><button data-wa>إرسال واتساب</button></div>
         <div class="row"><button class="ghost" data-copy>نسخ الرسالة</button><button class="ghost" data-reload>تحديث الحالة</button></div>`
         : `<p class="muted" style="margin:0">${c ? "رمز الضيف الحالي انشأ قبل التحديث، فما نقدر نعرض أرقامه." : "ما فيه رمز ضيف حاليًا. اضغط «رمز جديد»."}</p>`}
       <h3>كل الرموز على القفل</h3>
