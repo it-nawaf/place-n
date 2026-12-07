@@ -45,6 +45,9 @@ button.sm{padding:6px 12px;font-size:13px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:10px;cursor:pointer}
 .chk input{width:auto;margin:4px 0 0}
 .cmsg{margin:6px 0 0;font-size:13.5px}
+.msg.short{max-height:7.2em;overflow:hidden;position:relative;margin-bottom:0}
+.msg.short::after{content:"";position:absolute;inset:auto 0 0 0;height:3em;background:linear-gradient(transparent,var(--bg))}
+.more{display:block;margin:6px auto 10px;background:none;color:var(--gold-ink);padding:4px 10px;font-size:13.5px;font-weight:500}
 .wifi{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.wifi input{margin:0;flex:1 1 140px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
 .top a{color:var(--gold-ink);font-size:13.5px;text-decoration:none}
@@ -190,7 +193,8 @@ function bind(l) {
         ${x.state === "removing" ? `<span class="muted sm">يُحذف…</span>` : `<button class="ghost sm" data-del="${esc(x.id)}">حذف</button>`}</div>`;
     }).join("");
     out.innerHTML = `<div class="new">
-      ${code ? `<div class="code">${esc(code)}</div><div class="msg">${esc(text)}</div>
+      ${code ? `<div class="code">${esc(code)}</div><div class="msg short">${esc(text)}</div>
+        <button class="more" data-more>عرض الرسالة كاملة ▾</button>
         <div class="row"><button class="ghost" data-copy>نسخ الرسالة</button><button class="ghost" data-reload>تحديث الحالة</button></div>`
         : `<p class="muted" style="margin:0">${c ? "رمز الضيف الحالي انشأ قبل التحديث، فما نقدر نعرض أرقامه." : "ما فيه رمز ضيف حاليًا. اضغط «رمز جديد»."}</p>`}
       <h3>كل الرموز على القفل</h3>
@@ -207,6 +211,8 @@ function bind(l) {
       <p class="cmsg"></p></div>`;
     const cp = out.querySelector("[data-copy]");
     if (cp) cp.onclick = async e => { try { await navigator.clipboard.writeText(text); e.target.textContent = "تم النسخ ✓"; } catch (err) { e.target.textContent = "انسخها يدويًا"; } };
+    const more = out.querySelector("[data-more]");
+    if (more) more.onclick = () => { const m = out.querySelector(".msg"); const open = m.classList.toggle("short") === false; more.textContent = open ? "إخفاء ▴" : "عرض الرسالة كاملة ▾"; };
     const rl = out.querySelector("[data-reload]");
     if (rl) rl.onclick = async () => {
       rl.disabled = true; rl.textContent = "جاري التحديث…";
