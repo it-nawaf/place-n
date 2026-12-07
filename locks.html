@@ -45,6 +45,14 @@ button.sm{padding:6px 12px;font-size:13px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:10px;cursor:pointer}
 .chk input{width:auto;margin:4px 0 0}
 .cmsg{margin:6px 0 0;font-size:13.5px}
+/* phone comfort: no zoom when typing (16px), finger-size targets, no double-tap delay */
+input{font-size:16px}
+button,summary,.top a{touch-action:manipulation}
+.top a,.back,.more{display:inline-flex;align-items:center;min-height:44px}
+.more{display:flex;margin-inline:auto}
+button.sm{min-height:40px;min-width:56px}
+.wbox summary{min-height:44px;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.card{scroll-margin-top:12px}
 .hays{display:grid;gap:12px}
 .hay{display:flex;justify-content:space-between;align-items:center;width:100%;padding:22px 20px;border-radius:16px;background:var(--surface);color:var(--ink);border:1px solid var(--line);text-align:right}
 .hay:hover{border-color:var(--gold)}
@@ -297,7 +305,13 @@ function bind(l) {
       make(v, out.querySelector("[data-keep]").checked, out.querySelector("[data-add]"));
     };
   };
-  const toggle = () => { if (out.innerHTML) { out.innerHTML = ""; openId = null; } else { panel(); openId = l.id; } };
+  // One card open at a time, brought to the top of the screen so it reads well on a phone.
+  const toggle = () => {
+    if (out.innerHTML) { out.innerHTML = ""; openId = null; return; }
+    document.querySelectorAll(".card .out").forEach(o => { if (o !== out) o.innerHTML = ""; });
+    panel(); openId = l.id;
+    requestAnimationFrame(() => box.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   const head = box.querySelector(".head");
   // Tapping anywhere on the card's top part opens/closes it (buttons and the open details keep their own taps).
   box.onclick = e => { if (e.target.closest("button, a, input, label, details, .out, .note")) return; toggle(); };
