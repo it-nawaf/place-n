@@ -48,6 +48,12 @@ export default {
       if (request.method === "GET" && path === "/locks")
         return out({ locks: await listLocks(env), wifi: { name: env.WIFI_NAME || "", pass: env.WIFI_PASS || "" },
                      wifiByLock: await wifiAll(env), store: !!env.KV });
+      if (request.method === "POST" && path === "/codes") {         // one lock's codes, for watching a code arrive
+        const body = await request.json().catch(() => ({}));
+        const lock = String(body.lock || "");
+        if (!/^[a-z0-9]{10,40}$/i.test(lock)) return out({ error: "lock", msg: "قفل غير معروف" }, 400);
+        return out({ codes: await allCodes(env, lock) });
+      }
       if (request.method === "POST" && path === "/debug") {
         const body = await request.json().catch(() => ({}));
         const lock = String(body.lock || "");

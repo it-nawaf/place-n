@@ -51,6 +51,11 @@ button.sm{padding:6px 12px;font-size:13px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:10px;cursor:pointer}
 .chk input{width:auto;margin:4px 0 0}
 .cmsg{margin:6px 0 0;font-size:13.5px}
+.pending{padding:14px;border-radius:12px;border:1px solid var(--danger);color:var(--ink);font-size:14px;line-height:1.8;margin:6px 0 4px}
+.pending b{color:var(--danger)}
+.ok-line{text-align:center;color:var(--ok);font-size:13.5px;margin:-4px 0 10px}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;padding:14px 16px;border-radius:14px;font-size:15px;box-shadow:0 8px 30px rgba(0,0,0,.35);text-align:center}
+#toast.ok{background:#1f5e43;color:#fff}#toast.bad{background:#6b2620;color:#fff}
 .dbg{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;max-height:260px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0 0}
 .sbtns{display:flex;gap:8px;flex-wrap:wrap}.stuck{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:13.5px;color:var(--muted);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .tools{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0 12px}
@@ -249,9 +254,55 @@ function card(l) {
       <button data-new ${l.online ? "" : "disabled"}>رمز جديد</button></div>
     <div class="meta">${c ? `رمز الضيف${known ? `: <b dir="ltr">${esc(known)}</b>` : ""} · ${STATE[c.state] || ""} · ينتهي <b>${fmt(c.to)}</b>${old > 0 ? ` · <span class="warn">${old} رمز قديم لسه ما انحذف</span>` : ""}`
       : "ما فيه رمز ضيف حاليًا"}${(l.codes || []).filter(c => c.state !== "removing").length ? ` · ${(l.codes || []).filter(c => c.state !== "removing").length} رمز على القفل` : ""}${l.online ? "" : ` · <span class="warn">القفل غير متصل</span>`}${l.err ? ` · <span class="warn">${esc(l.err)}</span>` : ""}</div>
-    ${c && c.state === "sending" ? `<div class="stuck"><span>الرمز ${known ? esc(known) + " " : ""}ما وصل للقفل للحين.${old > 0 ? " الرمز القديم شغّال لين يوصل." : ""}</span>
-      <span class="sbtns"><button class="ghost sm" data-resend>أعد الإرسال</button>${old > 0 ? `<button class="ghost sm" data-old>اشتغل؟ احذف القديم</button>` : ""}</span></div>` : ""}
+    ${c && c.state === "sending" ? `<div class="stuck"><span>⏳ الرمز ${known ? esc(known) + " " : ""}ما وصل للقفل للحين، لا ترسله. <span class="wstat">${watching[l.id] ? esc(watching[l.id]) : ""}</span>${old > 0 ? " الرمز القديم شغّال لين يوصل." : ""}</span>
+      <span class="sbtns"><button class="ghost sm" data-resend>أعد الإرسال</button></span></div>` : ""}
     <div class="note"></div><div class="out"></div></div>`;
+}
+
+// Watch a code that has not reached its lock: check every 12 s, resend every minute, for up to 10 minutes,
+// and tell the user the moment the lock confirms it. Runs while the page is open.
+const watching = {};
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+function toast(t, ok) {
+  let el = document.getElementById("toast");
+  if (!el) { el = document.createElement("div"); el.id = "toast"; document.body.appendChild(el); }
+  el.className = ok ? "ok" : "bad"; el.textContent = t; el.hidden = false;
+  clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 7000);
+  try { if (ok && navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) {}
+}
+function setWatch(id, t) {
+  watching[id] = t;
+  const el = document.querySelector(`#c-${id} .wstat`); if (el) el.textContent = t;
+}
+async function watch(l) {
+  if (watching[l.id]) return;
+  setWatch(l.id, "نتابع…");
+  for (let i = 1; i <= 50; i++) {
+    await sleepMs(12000);
+    let codes;
+    try { codes = (await call("/codes", { lock: l.id })).codes || []; } catch (e) { if (e.message === "key") { delete watching[l.id]; return; } continue; }
+    const g = codes.filter(c => c.kind === "guest" && c.state !== "removing");
+    const newest = g[0];
+    const done = newest && (newest.state === "active" || g.some(c => c.state === "active" && c.code && c.code === newest.code));
+    if (done) {
+      delete watching[l.id];
+      toast(`✅ ${l.name}: الرمز ${newest.code || ""} وصل للقفل، جاهز ترسله`, true);
+      await load();
+      return;
+    }
+    if (!newest) { delete watching[l.id]; return; }
+    if (i % 5 === 0) {
+      setWatch(l.id, `نعيد الإرسال (${i / 5})…`);
+      try {
+        const r = await call("/resend", { lock: l.id, id: newest.id });
+        if (r.state === "active") { delete watching[l.id]; toast(`✅ ${l.name}: الرمز ${r.code} وصل للقفل، جاهز ترسله`, true); await load(); return; }
+      } catch (e) {}
+    }
+    setWatch(l.id, `نتابع… ${Math.round(i * 12 / 60 * 10) / 10} د`);
+  }
+  delete watching[l.id];
+  setWatch(l.id, "");
+  toast(`⚠️ ${l.name}: الرمز ما وصل بعد ١٠ دقايق. شيّك على البوابة وبطارية القفل، أو اضغط «أعد الإرسال».`, false);
 }
 
 function bind(l) {
@@ -265,8 +316,10 @@ function bind(l) {
       return `<div class="crow"><div><b dir="ltr">${shown ? esc(shown) : "••••••"}</b> <span class="muted">· ${KIND[x.kind] || ""}${x.kind === "other" ? ` (${esc(x.name)})` : ""} · ${STATE[x.state] || ""} · ينتهي ${fmt(x.to)}</span></div>
         ${x.state === "removing" ? `<span class="muted sm">يُحذف…</span>` : `<button class="ghost sm" data-del="${esc(x.id)}">حذف</button>`}</div>`;
     }).join("");
+    const pending = c && c.state !== "active";
     out.innerHTML = `<div class="new">
-      ${code ? `<div class="code">${esc(code)}</div><div class="msg short">${esc(text)}</div>
+      ${pending ? `<div class="pending">الرسالة تظهر هنا أول ما يأكّد القفل وصول الرمز. خلّ الصفحة مفتوحة، وبتنبّهك.</div>`
+        : code ? `<div class="code">${esc(code)}</div><div class="ok-line">✅ مؤكّد: القفل استلم الرمز</div><div class="msg short">${esc(text)}</div>
         <div class="tools"><button class="ghost" data-copy>نسخ الرسالة</button><button class="more" data-more>عرض الكل ▾</button><button class="ghost" data-reload>تحديث الحالة</button></div>`
         : `<p class="muted" style="margin:0">${c ? "رمز الضيف الحالي انشأ قبل التحديث، فما نقدر نعرض أرقامه." : "ما فيه رمز ضيف حاليًا. اضغط «رمز جديد»."}</p>`}
       <h3>كل الرموز على القفل</h3>
@@ -354,6 +407,7 @@ function bind(l) {
   box.onclick = e => { if (e.target.closest("button, a, input, label, details, .out, .note")) return; toggle(); };
   head.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } };
   if (openId === l.id) panel();
+  if (guest(l)[0] && guest(l)[0].state === "sending" && l.online) watch(l);
 
   // Some locks take the new code but never report back, so the old one is never removed on its own:
   // once you have tried the new code at the door, remove the older guest codes from here.
