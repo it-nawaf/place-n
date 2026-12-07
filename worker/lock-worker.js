@@ -8,6 +8,7 @@
 //   TUYA_ID      Access ID from the Tuya project
 //   TUYA_SECRET  Access Secret from the Tuya project
 //   ADMIN_KEY    the password the codes page asks for (yours)
+//   WIFI_NAME, WIFI_PASS  optional: the Wi-Fi shown in the guest message (kept here, not in the public site)
 //   STAFF_KEY    optional: a second password for staff, same rights; change it any time without touching yours
 //
 //   GET  /locks          -> {locks:[{id,name,online,codes:[...]}]}
@@ -43,7 +44,8 @@ export default {
 
     const path = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
     try {
-      if (request.method === "GET" && path === "/locks") return out({ locks: await listLocks(env) });
+      if (request.method === "GET" && path === "/locks")
+        return out({ locks: await listLocks(env), wifi: { name: env.WIFI_NAME || "", pass: env.WIFI_PASS || "" } });
       if (request.method === "POST" && (path === "/code" || path === "/tidy" || path === "/delete")) {
         const body = await request.json().catch(() => ({}));
         const lock = String(body.lock || "");

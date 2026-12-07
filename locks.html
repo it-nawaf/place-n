@@ -66,8 +66,46 @@ let key = get(KEY), last = {};
 try { last = JSON.parse(get(LAST) || "{}") } catch (e) {}
 
 const fmt = s => new Date(s * 1000).toLocaleString("ar-SA-u-nu-latn-ca-gregory", { timeZone: "Asia/Riyadh", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
-// The message sent to the guest. Edit the wording here.
-const MESSAGE = (apt, code, to) => `أهلًا بك في place.n\nرمز الدخول لشقة ${apt}: ${code}\nالرمز يعمل حتى ${fmt(to)}.`;
+// The message sent to the guest. Apartment details (district, location link) come from the site's data.json,
+// matched by the number in the lock's name (lock "110" -> "شقة 110"); the floor is the number's first digit.
+// The Wi-Fi comes from the Worker settings (WIFI_NAME / WIFI_PASS), so it is not in this public file.
+let APTS = [], WIFI = { name: "", pass: "" };
+fetch("/data.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(d => { APTS = d.apts || []; }).catch(() => {});
+const num = s => (String(s || "").match(/\d{3}/) || [])[0] || "";
+function aptOf(lockName) { const n = num(lockName); return n ? APTS.find(a => num(a.name) === n) : null; }
+const MESSAGE = (lockName, code, to) => {
+  const a = aptOf(lockName), n = num(lockName) || lockName;
+  const hay = a ? String(a.district || "").replace(/^حي\s*/, "") : "";
+  const floor = /^\d{3}$/.test(n) ? String(+n[0]) : "—";
+  return `*يا هلا و مرحبا*
+
+${a && a.map ? `لوكيشن شقة ${hay}\n\n${a.map}\n\n` : ""}الدور : ( ${floor} )🚪
+
+رقم الشقة [ ${n} ]
+
+الدخول ذاتي ⚠️
+
+رمز الدخول باب الشقة : 🔑
+${code}#
+
+اسم شبكه الانترنت 🛜 :
+${WIFI.name || "—"}
+
+الرقم السري 🛜:
+\u200F${WIFI.pass || "—"}
+
+🚩 للتذكير فقط :-
+1- موعد الدخول الساعة 04:00 عصراً
+2- موعد الخروج الساعة 12:00 ظهراً
+3- كرماً منك المحافظة على المكان ونظافته.
+4- آمل منك ابلاغي فور مغادرتك و "إغلاق الابواب عند الخروج"
+
+ابلاغي المبكر بخروجك يساعدني في ادارة حجوزاتي و تجهيزها للضيف الجديد بشكل اسرع 🙏🏼
+
+نتمنى لك يوم سعيد و إقامة مميزة 🌹
+
+(وإذا احتجت اي شيء لا تتردد في التواصل معنا)`;
+};
 const STATE = { active: "يعمل", sending: "في طريقه للقفل", removing: "يُحذف (ينحذف أول ما يصحى القفل)", other: "—" };
 
 async function call(path, body) {
@@ -102,7 +140,8 @@ async function load() {
   document.getElementById("out").hidden = false;
   if (!app.querySelector(".card")) app.innerHTML = `<p class="muted">جاري التحميل…</p>`;
   try {
-    let { locks } = await call("/locks");
+    let { locks, wifi } = await call("/locks");
+    if (wifi) WIFI = wifi;
     // A new guest code has reached its lock but older guest codes are still there: remove them now.
     const due = locks.filter(l => guest(l).length > 1 && guest(l)[0].state === "active");
     if (due.length) {
