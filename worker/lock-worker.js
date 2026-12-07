@@ -206,7 +206,7 @@ function batteryOf(status) {
   const get = c => (status.find(x => x.code === c) || {}).value;
   for (const c of ["residual_electricity", "battery_percentage", "va_battery", "battery_value", "battery"]) {
     const v = get(c);
-    if (typeof v === "number" && v >= 0 && v <= 100) return { pct: v, low: v <= 20 };
+    if (typeof v === "number" && v > 0 && v <= 100) return { pct: v, low: v <= 20 };   // 0 = not reported yet
   }
   const lv = get("battery_state") || get("battery_status");
   if (typeof lv === "string") return { level: lv, low: /low|poweroff/i.test(lv) };
@@ -226,7 +226,7 @@ async function debugLock(env, lock) {
     status: await safe(() => tuya(env, "GET", `/v1.0/devices/${lock}/status`)),
     temp_valid: await safe(() => tuya(env, "GET", `/v1.0/devices/${lock}/door-lock/temp-passwords?valid=true`)),
     temp_invalid: await safe(() => tuya(env, "GET", `/v1.0/devices/${lock}/door-lock/temp-passwords?valid=false`)),
-    logs: await safe(() => tuya(env, "GET", `/v1.0/devices/${lock}/logs?type=7&start_time=${(now - 86400) * 1000}&end_time=${now * 1000}&size=30`)),
+    logs: await safe(() => tuya(env, "GET", `/v1.0/devices/${lock}/logs?end_time=${now * 1000}&size=30&start_time=${(now - 86400) * 1000}&type=7`)),
   };
 }
 
