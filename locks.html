@@ -257,8 +257,7 @@ function bind(l) {
     }).join("");
     out.innerHTML = `<div class="new">
       ${code ? `<div class="code">${esc(code)}</div><div class="msg short">${esc(text)}</div>
-        <div class="tools"><button class="ghost" data-copy>نسخ الرسالة</button><button class="more" data-more>عرض الكل ▾</button><button class="ghost" data-reload>تحديث الحالة</button></div>
-        <div class="send"><input data-ph inputmode="tel" placeholder="رقم جوال الضيف" dir="auto"><button data-wa>إرسال واتساب</button></div>`
+        <div class="tools"><button class="ghost" data-copy>نسخ الرسالة</button><button class="more" data-more>عرض الكل ▾</button><button class="ghost" data-reload>تحديث الحالة</button></div>`
         : `<p class="muted" style="margin:0">${c ? "رمز الضيف الحالي انشأ قبل التحديث، فما نقدر نعرض أرقامه." : "ما فيه رمز ضيف حاليًا. اضغط «رمز جديد»."}</p>`}
       <h3>كل الرموز على القفل</h3>
       ${rows || `<p class="muted" style="margin:0">ما فيه رموز مؤقتة.</p>`}
