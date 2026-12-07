@@ -51,6 +51,7 @@ button.sm{padding:6px 12px;font-size:13px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:10px;cursor:pointer}
 .chk input{width:auto;margin:4px 0 0}
 .cmsg{margin:6px 0 0;font-size:13.5px}
+.stuck{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:13.5px;color:var(--muted);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .tools{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0 12px}
 .tools .more{margin:0;padding:4px 2px;flex:1;justify-content:center;white-space:nowrap}
 .tools .ghost{padding:9px 10px;font-size:14px;white-space:nowrap}
@@ -241,6 +242,8 @@ function card(l) {
       <button data-new ${l.online ? "" : "disabled"}>رمز جديد</button></div>
     <div class="meta">${c ? `رمز الضيف${known ? `: <b dir="ltr">${esc(known)}</b>` : ""} · ${STATE[c.state] || ""} · ينتهي <b>${fmt(c.to)}</b>${old > 0 ? ` · <span class="warn">${old} رمز قديم لسه ما انحذف</span>` : ""}`
       : "ما فيه رمز ضيف حاليًا"}${(l.codes || []).filter(c => c.state !== "removing").length ? ` · ${(l.codes || []).filter(c => c.state !== "removing").length} رمز على القفل` : ""}${l.online ? "" : ` · <span class="warn">القفل غير متصل</span>`}${l.err ? ` · <span class="warn">${esc(l.err)}</span>` : ""}</div>
+    ${old > 0 && c.state === "sending" ? `<div class="stuck">القفل ما أكّد وصول الرمز الجديد. إذا جرّبته على الباب واشتغل:
+      <button class="ghost sm" data-old>احذف القديم</button></div>` : ""}
     <div class="note"></div><div class="out"></div></div>`;
 }
 
@@ -333,6 +336,17 @@ function bind(l) {
   head.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } };
   if (openId === l.id) panel();
 
+  // Some locks take the new code but never report back, so the old one is never removed on its own:
+  // once you have tried the new code at the door, remove the older guest codes from here.
+  const ob = box.querySelector("[data-old]");
+  if (ob) ob.onclick = async e => {
+    e.stopPropagation();
+    const olds = guest(l).slice(1);
+    if (!confirm(`حذف ${olds.length} رمز قديم؟ تأكد إن الرمز الجديد ${codeOf(l, guest(l)[0]) || ""} يفتح الباب.`)) return;
+    ob.disabled = true; ob.textContent = "…";
+    for (const x of olds) { try { await call("/delete", { lock: l.id, id: x.id }); gone[x.id] = Date.now(); } catch (err) {} }
+    saveGone(); load();
+  };
   const b = box.querySelector("[data-new]");
   const make = async (code, keep, btn) => {
     if (!keep && guest(l).length && !confirm(`رمز ${code ? "" : "جديد "}لـ ${l.name}؟ رمز الضيف الحالي بيتلغى.`)) return;
