@@ -85,7 +85,16 @@ async function listLocks(env, withCodes = true) {
   const all = (r.devices || r.list || r || []).filter(Boolean);
   let locks = all.filter(d => LOCK_CATS.includes(d.category) || /lock|قفل/i.test((d.product_name || "") + (d.category || "")));
   if (!locks.length) locks = all.filter(d => !/gateway|wg|网关/i.test((d.product_name || "") + (d.category || "")));
-  locks = locks.map(d => ({ id: d.id, name: d.name || d.product_name || d.id, online: !!d.online, product: d.product_name || "" }));
+  locks = locks.map(d => ({ id: d.id, name: d.name || d.product_name || d.id, online: !!d.online, product: d.product_name || "",
+                           battery: batteryOf(d.status) }));
+  // The device list does not always carry status: ask for it in one call for the locks that lack it.
+  const need = locks.filter(l => !l.battery).map(l => l.id);
+  if (withCodes && need.length) {
+    try {
+      const st = await tuya(env, "GET", `/v1.0/iot-03/devices/status?device_ids=${need.slice(0, 20).join(",")}`);
+      (Array.isArray(st) ? st : []).forEach(x => { const l = locks.find(y => y.id === x.id); if (l) l.battery = batteryOf(x.status); });
+    } catch (e) {}
+  }
   if (withCodes) {
     await Promise.all(locks.map(async l => {
       try { l.codes = await allCodes(env, l.id); } catch (e) { l.codes = []; l.err = String(e.message || e); }
@@ -183,6 +192,19 @@ async function wifiAll(env) {
     cursor = r.list_complete ? null : r.cursor;
   } while (cursor);
   return outp;
+}
+
+// Battery from the lock's status. Locks report either a percentage or a level (high / medium / low / poweroff).
+function batteryOf(status) {
+  if (!Array.isArray(status)) return null;
+  const get = c => (status.find(x => x.code === c) || {}).value;
+  for (const c of ["residual_electricity", "battery_percentage", "va_battery", "battery_value", "battery"]) {
+    const v = get(c);
+    if (typeof v === "number" && v >= 0 && v <= 100) return { pct: v, low: v <= 20 };
+  }
+  const lv = get("battery_state") || get("battery_status");
+  if (typeof lv === "string") return { level: lv, low: /low|poweroff/i.test(lv) };
+  return null;
 }
 
 // ---------- helpers ----------

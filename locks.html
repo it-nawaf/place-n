@@ -45,6 +45,7 @@ button.sm{padding:6px 12px;font-size:13px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:10px;cursor:pointer}
 .chk input{width:auto;margin:4px 0 0}
 .cmsg{margin:6px 0 0;font-size:13.5px}
+.batt{font-size:13px;color:var(--muted);margin-inline-start:10px;white-space:nowrap}.batt.low{color:var(--danger);font-weight:500}
 /* phone comfort: no zoom when typing (16px), finger-size targets, no double-tap delay */
 input{font-size:16px}
 button,summary,.top a{touch-action:manipulation}
@@ -174,9 +175,9 @@ function show() {
   if (hay && !groups[hay]) hay = null;
   if (!hay) {
     app.innerHTML = `<div class="hays">${order.map(h => {
-      const ls = groups[h], off = ls.filter(l => !l.online).length;
+      const ls = groups[h], off = ls.filter(l => !l.online).length, low = ls.filter(l => l.battery && l.battery.low).length;
       return `<button class="hay" data-hay="${esc(h)}"><span class="hn">${esc(h)}</span>
-        <span class="hc">${ls.length} ${ls.length === 1 ? "شقة" : ls.length <= 10 ? "شقق" : "شقة"}${off ? ` · <span class="warn">${off} غير متصل</span>` : ""}</span></button>`;
+        <span class="hc">${ls.length} ${ls.length === 1 ? "شقة" : ls.length <= 10 ? "شقق" : "شقة"}${off ? ` · <span class="warn">${off} غير متصل</span>` : ""}${low ? ` · <span class="warn">🪫 ${low} بطارية ضعيفة</span>` : ""}</span></button>`;
     }).join("")}</div>`;
     app.querySelectorAll("[data-hay]").forEach(b => b.onclick = () => { hay = b.dataset.hay; try { sessionStorage.setItem("pn-lock-hay", hay); } catch (e) {} show(); scrollTo(0, 0); });
     return;
@@ -217,10 +218,16 @@ function codeOf(l, c) {
   return c.code || (mine && mine.id === c.id ? mine.code : null);
 }
 
+const LEVEL = { high: "مرتفعة", medium: "متوسطة", low: "منخفضة", poweroff: "فاضية" };
+function batt(l) {
+  const b = l.battery; if (!b) return "";
+  const txt = b.pct != null ? b.pct + "%" : (LEVEL[b.level] || b.level);
+  return `<span class="batt ${b.low ? "low" : ""}" title="بطارية القفل">${b.low ? "🪫" : "🔋"} ${esc(txt)}${b.low ? " · غيّرها" : ""}</span>`;
+}
 function card(l) {
   const c = guest(l)[0], known = codeOf(l, c), old = guest(l).length - 1;
   return `<div class="card" id="c-${l.id}">
-    <div class="row"><div class="head" role="button" tabindex="0" title="اضغط لعرض الرمز والرسالة"><span class="name">${esc(l.name)}</span><span class="dot ${l.online ? "on" : ""}" title="${l.online ? "متصل" : "غير متصل"}"></span></div>
+    <div class="row"><div class="head" role="button" tabindex="0" title="اضغط لعرض الرمز والرسالة"><span class="name">${esc(l.name)}</span><span class="dot ${l.online ? "on" : ""}" title="${l.online ? "متصل" : "غير متصل"}"></span>${batt(l)}</div>
       <button data-new ${l.online ? "" : "disabled"}>رمز جديد</button></div>
     <div class="meta">${c ? `رمز الضيف${known ? `: <b dir="ltr">${esc(known)}</b>` : ""} · ${STATE[c.state] || ""} · ينتهي <b>${fmt(c.to)}</b>${old > 0 ? ` · <span class="warn">${old} رمز قديم لسه ما انحذف</span>` : ""}`
       : "ما فيه رمز ضيف حاليًا"}${(l.codes || []).filter(c => c.state !== "removing").length ? ` · ${(l.codes || []).filter(c => c.state !== "removing").length} رمز على القفل` : ""}${l.online ? "" : ` · <span class="warn">القفل غير متصل</span>`}${l.err ? ` · <span class="warn">${esc(l.err)}</span>` : ""}</div>
