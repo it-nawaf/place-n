@@ -45,6 +45,8 @@ button.sm{padding:6px 12px;font-size:13px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:10px;cursor:pointer}
 .chk input{width:auto;margin:4px 0 0}
 .cmsg{margin:6px 0 0;font-size:13.5px}
+.send{display:flex;gap:8px;align-items:center;margin:0 0 10px}.send input{margin:0;flex:1;letter-spacing:.05em}
+.send button{background:#1f7a4d;color:#fff;white-space:nowrap}
 .wbox{margin:16px 0 0;font-size:14px}.wbox summary{cursor:pointer;color:var(--muted);list-style:none;padding:6px 0}
 .wbox summary::-webkit-details-marker{display:none}.wbox b{color:var(--ink);font-weight:500}.wbox .gold{color:var(--gold-ink)}
 .wbox[open] summary{margin-bottom:8px}
@@ -198,6 +200,7 @@ function bind(l) {
     out.innerHTML = `<div class="new">
       ${code ? `<div class="code">${esc(code)}</div><div class="msg short">${esc(text)}</div>
         <button class="more" data-more>عرض الرسالة كاملة ▾</button>
+        <div class="send"><input data-ph inputmode="tel" placeholder="جوال الضيف 05xxxxxxxx" dir="ltr"><button data-wa>إرسال واتساب</button></div>
         <div class="row"><button class="ghost" data-copy>نسخ الرسالة</button><button class="ghost" data-reload>تحديث الحالة</button></div>`
         : `<p class="muted" style="margin:0">${c ? "رمز الضيف الحالي انشأ قبل التحديث، فما نقدر نعرض أرقامه." : "ما فيه رمز ضيف حاليًا. اضغط «رمز جديد»."}</p>`}
       <h3>كل الرموز على القفل</h3>
@@ -217,6 +220,14 @@ function bind(l) {
     if (cp) cp.onclick = async e => { try { await navigator.clipboard.writeText(text); e.target.textContent = "تم النسخ ✓"; } catch (err) { e.target.textContent = "انسخها يدويًا"; } };
     const more = out.querySelector("[data-more]");
     if (more) more.onclick = () => { const m = out.querySelector(".msg"); const open = m.classList.toggle("short") === false; more.textContent = open ? "إخفاء ▴" : "عرض الرسالة كاملة ▾"; };
+    // Opens WhatsApp (whichever account is on this device) with the message ready for this number; you press send.
+    const wa = out.querySelector("[data-wa]");
+    if (wa) wa.onclick = () => {
+      const raw = out.querySelector("[data-ph]").value.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
+      const n = raw.startsWith("00") ? raw.slice(2) : raw.startsWith("05") ? "966" + raw.slice(1) : raw.startsWith("5") && raw.length === 9 ? "966" + raw : raw;
+      if (n.length < 9) { out.querySelector("[data-ph]").focus(); return; }
+      window.open("https://wa.me/" + n + "?text=" + encodeURIComponent(text), "_blank");
+    };
     const rl = out.querySelector("[data-reload]");
     if (rl) rl.onclick = async () => {
       rl.disabled = true; rl.textContent = "جاري التحديث…";
