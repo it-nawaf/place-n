@@ -217,6 +217,12 @@ async function load() {
     locks.forEach(l => (l.codes || []).forEach(c => { seen.add(String(c.id)); if (gone[c.id] || c.state === "other") c.state = "removing"; }));
     for (const id in gone) if (!seen.has(id) || now - gone[id] > 864e5) delete gone[id];   // gone from the lock, or a day old
     saveGone();
+    // A resent code leaves its first, never-delivered copy behind (same digits, stuck "on its way"):
+    // once a copy with those digits works, hide the stuck one.
+    locks.forEach(l => {
+      const live = new Set((l.codes || []).filter(c => c.state === "active" && c.code).map(c => c.code));
+      l.codes = (l.codes || []).filter(c => !(c.code && live.has(c.code) && c.state !== "active"));
+    });
     if (!locks.length) { app.innerHTML = `<div class="card">ما فيه أقفال مربوطة بالحساب.</div>`; return; }
     await aptsReady;
     LOCKS = locks;
