@@ -37,7 +37,7 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:0;padding:10px 18px
 button.ghost{background:transparent;color:var(--gold-ink);border:1px solid var(--line)}
 button:disabled{opacity:.5;cursor:default}
 input{font:inherit;width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin:10px 0}
-.code{font-family:var(--f-display);font-size:clamp(26px,9vw,40px);letter-spacing:.14em;direction:ltr;text-align:center;color:var(--gold-ink);margin:8px 0}
+.code{font-family:var(--f-display);font-size:40px;letter-spacing:.18em;direction:ltr;text-align:center;color:var(--gold-ink);margin:8px 0}
 .new{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
 .msg{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;margin:10px 0}
 .warn{color:var(--danger);font-size:13.5px}
@@ -51,6 +51,7 @@ button.sm{padding:6px 12px;font-size:13px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:10px;cursor:pointer}
 .chk input{width:auto;margin:4px 0 0}
 .cmsg{margin:6px 0 0;font-size:13.5px}
+.code.long{font-size:clamp(26px,9vw,40px);letter-spacing:.14em}
 .pending{padding:14px;border-radius:12px;border:1px solid var(--danger);color:var(--ink);font-size:14px;line-height:1.8;margin:6px 0 4px}
 .pending b{color:var(--danger)}
 .ok-line{text-align:center;color:var(--ok);font-size:13.5px;margin:-4px 0 10px}
@@ -324,7 +325,7 @@ function bind(l) {
     const pending = c && c.state !== "active";
     out.innerHTML = `<div class="new">
       ${pending ? `<div class="pending">الرسالة تظهر هنا أول ما يأكّد القفل وصول الرمز. خلّ الصفحة مفتوحة، وبتنبّهك.</div>`
-        : code ? `<div class="code">${esc(code)}</div><div class="ok-line">✅ مؤكّد: القفل استلم الرمز</div><div class="msg short">${esc(text)}</div>
+        : code ? `<div class="code${code.length > 6 ? " long" : ""}">${esc(code)}</div><div class="ok-line">✅ مؤكّد: القفل استلم الرمز</div><div class="msg short">${esc(text)}</div>
         <div class="tools"><button class="ghost" data-copy>نسخ الرسالة</button><button class="more" data-more>عرض الكل ▾</button><button class="ghost" data-reload>تحديث الحالة</button></div>`
         : `<p class="muted" style="margin:0">${c ? "رمز الضيف الحالي انشأ قبل التحديث، فما نقدر نعرض أرقامه." : "ما فيه رمز ضيف حاليًا. اضغط «رمز جديد»."}</p>`}
       <h3>كل الرموز على القفل</h3>
@@ -337,7 +338,7 @@ function bind(l) {
       </details>
       <p style="margin:14px 0 0;text-align:center"><button class="ghost sm" data-debug>تشخيص القفل</button></p><pre class="dbg" hidden></pre>
       <h3>رمز من اختيارك</h3>
-      <div class="custom"><input data-code inputmode="numeric" pattern="[0-9]*" maxlength="10" placeholder="٦ أرقام أو أكثر" dir="ltr">
+      <div class="custom"><input data-code inputmode="numeric" pattern="[0-9]*" maxlength="${l.wifi ? 10 : 6}" placeholder="${l.wifi ? "٧ أرقام" : "٦ أرقام"}" dir="ltr">
         <button data-add ${l.online ? "" : "disabled"}>إضافة</button></div>
       <label class="chk"><input type="checkbox" data-keep> رمز ثابت: لا يلغي رمز الضيف، ويبقى لين تحذفه أو ينتهي بعد شهر</label>
       <p class="cmsg"></p></div>`;
@@ -393,10 +394,10 @@ function bind(l) {
       db.disabled = false;
     };
     const inp = out.querySelector("[data-code]");
-    inp.oninput = () => { inp.value = inp.value.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "").slice(0, 10); };
+    inp.oninput = () => { inp.value = inp.value.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "").slice(0, l.wifi ? 10 : 6); };
     out.querySelector("[data-add]").onclick = () => {
       const v = inp.value;
-      if (!/^\d{6,10}$/.test(v)) { out.querySelector(".cmsg").innerHTML = `<span class="warn">اكتب من ٦ إلى ١٠ أرقام</span>`; return; }
+      if (l.wifi ? !/^\d{6,10}$/.test(v) : !/^\d{6}$/.test(v)) { out.querySelector(".cmsg").innerHTML = `<span class="warn">${l.wifi ? "اكتب من ٦ إلى ١٠ أرقام" : "اكتب ٦ أرقام"}</span>`; return; }
       make(v, out.querySelector("[data-keep]").checked, out.querySelector("[data-add]"));
     };
   };
