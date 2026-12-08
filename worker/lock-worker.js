@@ -48,6 +48,7 @@ export default {
       if (request.method === "GET" && path === "/locks")
         return out({ locks: await listLocks(env), wifi: { name: env.WIFI_NAME || "", pass: env.WIFI_PASS || "" },
                      wifiByLock: await wifiAll(env), store: !!env.KV });
+      if (request.method === "GET" && path === "/today") return out(await todayAll());
       if (request.method === "POST" && path === "/codes") {         // one lock's codes, for watching a code arrive
         const body = await request.json().catch(() => ({}));
         const lock = String(body.lock || "");
@@ -250,6 +251,46 @@ async function debugLock(env, lock) {
     logs: await safe(() => tuya(env, "GET", `/v1.0/devices/${lock}/logs?end_time=${now * 1000}&size=30&start_time=${(now - 86400) * 1000}&type=7`)),
   };
 }
+
+// Today's arrivals and departures per apartment, read from its booking calendars (Gathern, Airbnb).
+// A booking that ends today = a guest leaving; one that starts today = a guest arriving. Both on the same
+// day can also be one guest who extended (Gathern sometimes books an extension as a separate stay), so the
+// page says "check". Blocks longer than 30 nights are closures, not guests, and are left out.
+const SITE = "https://place-n.com";
+async function todayAll() {
+  const today = riyadhDay(0);
+  const data = await (await fetch(`${SITE}/data.json`, { cf: { cacheTtl: 60, cacheEverything: true } })).json();
+  const res = {};
+  await Promise.all((data.apts || []).map(async a => {
+    const links = [a.ical, a.ical2].filter(u => typeof u === "string" && u.startsWith("https://"));
+    if (!links.length) return;
+    const evs = (await Promise.all(links.map(readEvents))).filter(Boolean).flat().filter(e => e.nights <= 30);
+    const arrive = evs.some(e => e.start === today);
+    const leave = evs.some(e => e.end === today);
+    const stay = !arrive && evs.some(e => e.start < today && e.end > today);
+    const next = evs.filter(e => e.start > today).map(e => e.start).sort()[0] || null;
+    res[a.id] = { arrive, leave, stay, next };
+  }));
+  return { today, apts: res };
+}
+async function readEvents(link) {
+  try {
+    const u = new URL(link);
+    u.searchParams.set("_", String(Math.floor(Date.now() / 120000)));   // skip stale cached copies
+    const r = await fetch(u.toString(), { headers: { "User-Agent": "Mozilla/5.0 (compatible; place-n-calendar/1.0)" }, cf: { cacheTtl: 60, cacheEverything: true } });
+    if (!r.ok) return null;
+    const ics = (await r.text()).replace(/\r?\n[ \t]/g, "");
+    if (!ics.includes("BEGIN:VCALENDAR")) return null;
+    return ics.split("BEGIN:VEVENT").slice(1).map(ev => {
+      const s = ev.match(/^DTSTART[^:\n]*:(\d{8})/m); if (!s) return null;
+      const e = ev.match(/^DTEND[^:\n]*:(\d{8})/m);
+      const start = ymd(s[1]), end = e ? ymd(e[1]) : start;
+      return { start, end, nights: Math.round((Date.parse(end) - Date.parse(start)) / 864e5) };
+    }).filter(Boolean);
+  } catch (e) { return null; }
+}
+const ymd = s => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+const riyadhDay = d => new Date(Date.now() + 3 * 3600e3 + d * 864e5).toISOString().slice(0, 10);
 
 // ---------- helpers ----------
 
