@@ -212,7 +212,7 @@ async function load() {
     let { locks, wifi, wifiByLock, store } = await call("/locks");
     if (wifi) WIFI = wifi; WIFIS = wifiByLock || {}; STORE = !!store;
     // A new guest code has reached its lock but older guest codes are still there: remove them now.
-    const due = locks.filter(l => guest(l).length > 1 && guest(l)[0].state === "active");
+    const due = locks.filter(l => guest(l)[0] && guest(l)[0].state === "active" && guest(l).slice(1).some(c => c.state === "active"));
     if (due.length) {
       await Promise.all(due.map(l => call("/tidy", { lock: l.id }).catch(() => {})));
       ({ locks } = await call("/locks"));
@@ -227,6 +227,10 @@ async function load() {
     locks.forEach(l => {
       const live = new Set((l.codes || []).filter(c => c.state === "active" && c.code).map(c => c.code));
       l.codes = (l.codes || []).filter(c => !(c.code && live.has(c.code) && c.state !== "active"));
+      // An older guest code still "on its way" behind a newer one that works never reached the lock
+      // (it has no place in the lock's memory) and Tuya cannot delete it: hide it, it expires on its own.
+      const g = l.codes.filter(c => c.kind === "guest");
+      if (g[0] && g[0].state === "active") l.codes = l.codes.filter(c => !(c.kind === "guest" && c !== g[0] && c.state === "sending"));
     });
     if (!locks.length) { app.innerHTML = `<div class="card">ما فيه أقفال مربوطة بالحساب.</div>`; return; }
     await aptsReady;
