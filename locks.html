@@ -51,9 +51,6 @@ button.sm{padding:6px 12px;font-size:13px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:10px;cursor:pointer}
 .chk input{width:auto;margin:4px 0 0}
 .cmsg{margin:6px 0 0;font-size:13.5px}
-.tagrow{margin-top:4px}.tag{display:inline-block;font-size:12.5px;padding:2px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
-.tag.in{color:var(--ok);border-color:var(--ok)}.tag.out{color:var(--danger);border-color:var(--danger)}.tag.swap{color:var(--gold-ink);border-color:var(--gold)}
-.hc{line-height:1.7}
 .pending{padding:14px;border-radius:12px;border:1px solid var(--danger);color:var(--ink);font-size:14px;line-height:1.8;margin:6px 0 4px}
 .pending b{color:var(--danger)}
 .ok-line{text-align:center;color:var(--ok);font-size:13.5px;margin:-4px 0 10px}
@@ -185,17 +182,7 @@ const saveGone = () => set(GONE, JSON.stringify(gone));
 // Districts first: the page opens on one tile per district; tapping one lists its apartments.
 const HAYS = ["قرطبة", "سلطانة", "الريان"];
 const OTHER = "أخرى";
-let LOCKS = [], hay = null, TODAY = {};
-// Today's movement for a lock's apartment, from the booking calendars.
-function dayOf(l) { const a = aptOf(l.name); return a ? TODAY[a.id] : null; }
-function dayTag(l) {
-  const d = dayOf(l); if (!d) return "";
-  if (d.arrive && d.leave) return `<span class="tag swap">🔁 خروج ودخول أو تمديد، تأكد</span>`;
-  if (d.arrive) return `<span class="tag in">🟢 يدخل اليوم</span>`;
-  if (d.leave) return `<span class="tag out">🔴 يطلع اليوم</span>`;
-  if (d.stay) return `<span class="tag stay">⚪ ساكنة</span>`;
-  return `<span class="tag free">فاضية</span>`;
-}
+let LOCKS = [], hay = null;
 try { hay = sessionStorage.getItem("pn-lock-hay") || null; } catch (e) {}
 const hayOf = l => { const a = aptOf(l.name); return a ? String(a.district || "").replace(/^حي\s*/, "") : OTHER; };
 function show() {
@@ -206,9 +193,8 @@ function show() {
   if (!hay) {
     app.innerHTML = `<div class="hays">${order.map(h => {
       const ls = groups[h], off = ls.filter(l => !l.online).length, low = ls.filter(l => l.battery && l.battery.low).length;
-      const ins = ls.filter(l => (dayOf(l) || {}).arrive).length, outs = ls.filter(l => (dayOf(l) || {}).leave).length;
       return `<button class="hay" data-hay="${esc(h)}"><span class="hn">${esc(h)}</span>
-        <span class="hc">${ls.length} ${ls.length === 1 ? "شقة" : ls.length <= 10 ? "شقق" : "شقة"}${off ? ` · <span class="warn">${off} غير متصل</span>` : ""}${low ? ` · <span class="warn">🪫 ${low} بطارية ضعيفة</span>` : ""}${ins ? ` · 🟢 ${ins} يدخل` : ""}${outs ? ` · 🔴 ${outs} يطلع` : ""}</span></button>`;
+        <span class="hc">${ls.length} ${ls.length === 1 ? "شقة" : ls.length <= 10 ? "شقق" : "شقة"}${off ? ` · <span class="warn">${off} غير متصل</span>` : ""}${low ? ` · <span class="warn">🪫 ${low} بطارية ضعيفة</span>` : ""}</span></button>`;
     }).join("")}</div>`;
     app.querySelectorAll("[data-hay]").forEach(b => b.onclick = () => { hay = b.dataset.hay; try { sessionStorage.setItem("pn-lock-hay", hay); } catch (e) {} show(); scrollTo(0, 0); });
     return;
@@ -223,7 +209,6 @@ async function load() {
   document.getElementById("out").hidden = false;
   if (!app.querySelector(".card")) app.innerHTML = `<p class="muted">جاري التحميل…</p>`;
   try {
-    const todayP = call("/today").catch(() => null);
     let { locks, wifi, wifiByLock, store } = await call("/locks");
     if (wifi) WIFI = wifi; WIFIS = wifiByLock || {}; STORE = !!store;
     // A new guest code has reached its lock but older guest codes are still there: remove them now.
@@ -249,7 +234,6 @@ async function load() {
     });
     if (!locks.length) { app.innerHTML = `<div class="card">ما فيه أقفال مربوطة بالحساب.</div>`; return; }
     await aptsReady;
-    const t = await todayP; if (t && t.apts) TODAY = t.apts;
     LOCKS = locks;
     show();
   } catch (e) { if (e.message !== "key") app.innerHTML = `<div class="card warn">${esc(e.message)}</div>`; }
@@ -270,7 +254,7 @@ function batt(l) {
 function card(l) {
   const c = guest(l)[0], known = codeOf(l, c), old = guest(l).length - 1;
   return `<div class="card" id="c-${l.id}">
-    <div class="row"><div class="head" role="button" tabindex="0" title="اضغط لعرض الرمز والرسالة"><span class="name">${esc(l.name)}</span><span class="dot ${l.online ? "on" : ""}" title="${l.online ? "متصل" : "غير متصل"}"></span>${batt(l)}<div class="tagrow">${dayTag(l)}</div></div>
+    <div class="row"><div class="head" role="button" tabindex="0" title="اضغط لعرض الرمز والرسالة"><span class="name">${esc(l.name)}</span><span class="dot ${l.online ? "on" : ""}" title="${l.online ? "متصل" : "غير متصل"}"></span>${batt(l)}</div>
       <button data-new ${l.online ? "" : "disabled"}>رمز جديد</button></div>
     <div class="meta">${c ? `رمز الضيف${known ? `: <b dir="ltr">${esc(known)}</b>` : ""} · ${STATE[c.state] || ""} · ينتهي <b>${fmt(c.to)}</b>${old > 0 ? ` · <span class="warn">${old} رمز قديم لسه ما انحذف</span>` : ""}`
       : "ما فيه رمز ضيف حاليًا"}${(l.codes || []).filter(c => c.state !== "removing").length ? ` · ${(l.codes || []).filter(c => c.state !== "removing").length} رمز على القفل` : ""}${l.online ? "" : ` · <span class="warn">القفل غير متصل</span>`}${l.err ? ` · <span class="warn">${esc(l.err)}</span>` : ""}</div>
