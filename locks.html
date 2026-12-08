@@ -120,7 +120,7 @@ const MESSAGE = (lockName, code, to, wifi) => {
   const a = aptOf(lockName), n = num(lockName) || lockName;
   const hay = a ? String(a.district || "").replace(/^حي\s*/, "") : "";
   const floor = /^\d{3}$/.test(n) ? (n[0] === "0" ? "الأرضي" : String(+n[0])) : "—";
-  return `*يا هلا و مرحبا*
+  return `*يا هلا و مرحبا *
 
 ${a && a.map ? `لوكيشن شقة ${hay}\n\n${a.map}\n\n` : ""}الدور : ( ${floor} )🚪
 
