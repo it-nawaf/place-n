@@ -37,7 +37,7 @@ button{font:inherit;cursor:pointer;border-radius:12px;border:0;padding:10px 18px
 button.ghost{background:transparent;color:var(--gold-ink);border:1px solid var(--line)}
 button:disabled{opacity:.5;cursor:default}
 input{font:inherit;width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin:10px 0}
-.code{font-family:var(--f-display);font-size:40px;letter-spacing:.18em;direction:ltr;text-align:center;color:var(--gold-ink);margin:8px 0}
+.code{font-family:var(--f-display);font-size:clamp(26px,9vw,40px);letter-spacing:.14em;direction:ltr;text-align:center;color:var(--gold-ink);margin:8px 0}
 .new{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
 .msg{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;margin:10px 0}
 .warn{color:var(--danger);font-size:13.5px}
@@ -259,7 +259,7 @@ function card(l) {
     <div class="meta">${c ? `رمز الضيف${known ? `: <b dir="ltr">${esc(known)}</b>` : ""} · ${STATE[c.state] || ""} · ينتهي <b>${fmt(c.to)}</b>${old > 0 ? ` · <span class="warn">${old} رمز قديم لسه ما انحذف</span>` : ""}`
       : "ما فيه رمز ضيف حاليًا"}${(l.codes || []).filter(c => c.state !== "removing").length ? ` · ${(l.codes || []).filter(c => c.state !== "removing").length} رمز على القفل` : ""}${l.online ? "" : ` · <span class="warn">القفل غير متصل</span>`}${l.err ? ` · <span class="warn">${esc(l.err)}</span>` : ""}</div>
     ${c && c.state === "sending" ? `<div class="stuck"><span>⏳ الرمز ${known ? esc(known) + " " : ""}ما وصل للقفل للحين، لا ترسله. <span class="wstat">${watching[l.id] ? esc(watching[l.id]) : ""}</span>${old > 0 ? " الرمز القديم شغّال لين يوصل." : ""}</span>
-      <span class="sbtns"><button class="ghost sm" data-resend>أعد الإرسال</button></span></div>` : ""}
+${l.wifi ? `<span class="muted" style="font-size:13px">قفل واي فاي: يستلم الرمز لما يصحى. المسه عشان يوصل فورًا.</span></div>` : `<span class="sbtns"><button class="ghost sm" data-resend>أعد الإرسال</button></span></div>`}` : ""}
     <div class="note"></div><div class="out"></div></div>`;
 }
 
@@ -281,7 +281,8 @@ function setWatch(id, t) {
 async function watch(l) {
   if (watching[l.id]) return;
   setWatch(l.id, "نتابع…");
-  for (let i = 1; i <= 50; i++) {
+  const max = l.wifi ? 300 : 50;              // a Wi-Fi lock wakes on its own schedule: watch up to an hour, never resend
+  for (let i = 1; i <= max; i++) {
     await sleepMs(12000);
     let codes;
     try { codes = (await call("/codes", { lock: l.id })).codes || []; } catch (e) { if (e.message === "key") { delete watching[l.id]; return; } continue; }
@@ -295,7 +296,7 @@ async function watch(l) {
       return;
     }
     if (!newest) { delete watching[l.id]; return; }
-    if (i % 5 === 0) {
+    if (!l.wifi && i % 5 === 0) {
       setWatch(l.id, `نعيد الإرسال (${i / 5})…`);
       try {
         const r = await call("/resend", { lock: l.id, id: newest.id });
@@ -306,7 +307,7 @@ async function watch(l) {
   }
   delete watching[l.id];
   setWatch(l.id, "");
-  toast(`⚠️ ${l.name}: الرمز ما وصل بعد ١٠ دقايق. شيّك على البوابة وبطارية القفل، أو اضغط «أعد الإرسال».`, false);
+  toast(l.wifi ? `⚠️ ${l.name}: القفل ما صحى خلال ساعة. المس القفل عشان يستلم الرمز.` : `⚠️ ${l.name}: الرمز ما وصل بعد ١٠ دقايق. شيّك على البوابة وبطارية القفل، أو اضغط «أعد الإرسال».`, false);
 }
 
 function bind(l) {
@@ -336,7 +337,7 @@ function bind(l) {
       </details>
       <p style="margin:14px 0 0;text-align:center"><button class="ghost sm" data-debug>تشخيص القفل</button></p><pre class="dbg" hidden></pre>
       <h3>رمز من اختيارك</h3>
-      <div class="custom"><input data-code inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="٦ أرقام" dir="ltr">
+      <div class="custom"><input data-code inputmode="numeric" pattern="[0-9]*" maxlength="10" placeholder="٦ أرقام أو أكثر" dir="ltr">
         <button data-add ${l.online ? "" : "disabled"}>إضافة</button></div>
       <label class="chk"><input type="checkbox" data-keep> رمز ثابت: لا يلغي رمز الضيف، ويبقى لين تحذفه أو ينتهي بعد شهر</label>
       <p class="cmsg"></p></div>`;
@@ -392,10 +393,10 @@ function bind(l) {
       db.disabled = false;
     };
     const inp = out.querySelector("[data-code]");
-    inp.oninput = () => { inp.value = inp.value.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "").slice(0, 6); };
+    inp.oninput = () => { inp.value = inp.value.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "").slice(0, 10); };
     out.querySelector("[data-add]").onclick = () => {
       const v = inp.value;
-      if (!/^\d{6}$/.test(v)) { out.querySelector(".cmsg").innerHTML = `<span class="warn">اكتب ٦ أرقام</span>`; return; }
+      if (!/^\d{6,10}$/.test(v)) { out.querySelector(".cmsg").innerHTML = `<span class="warn">اكتب من ٦ إلى ١٠ أرقام</span>`; return; }
       make(v, out.querySelector("[data-keep]").checked, out.querySelector("[data-add]"));
     };
   };

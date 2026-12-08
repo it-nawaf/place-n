@@ -98,7 +98,7 @@ async function listLocks(env, withCodes = true) {
   const all = (r.devices || r.list || r || []).filter(Boolean);
   let locks = all.filter(d => LOCK_CATS.includes(d.category) || /lock|قفل/i.test((d.product_name || "") + (d.category || "")));
   if (!locks.length) locks = all.filter(d => !/gateway|wg|网关/i.test((d.product_name || "") + (d.category || "")));
-  locks = locks.map(d => ({ id: d.id, name: d.name || d.product_name || d.id, online: !!d.online, product: d.product_name || "",
+  locks = locks.map(d => ({ id: d.id, name: d.name || d.product_name || d.id, online: !!d.online, product: d.product_name || "", wifi: d.sub === false,
                            battery: batteryOf(d.status) }));
   // The device list does not always carry status: ask for it in one call for the locks that lack it.
   const need = locks.filter(l => !l.battery).map(l => l.id);
@@ -140,29 +140,45 @@ function phaseName(p) {
 async function newCode(env, lock, custom, keep, resend) {
   const before = await allCodes(env, lock.id);
   if (custom) {
-    if (!/^\d{6}$/.test(custom)) return { error: "code", msg: "الرمز لازم يكون ٦ أرقام" };
+    if (!/^\d{6,10}$/.test(custom)) return { error: "code", msg: "الرمز لازم يكون من ٦ إلى ١٠ أرقام" };
     if (!resend && before.some(p => p.code === custom)) return { error: "code", msg: "هذا الرمز موجود على القفل" };
   }
-  const code = custom || pickCode(before);
-  // The gateway sends a new code to the lock once; if the lock misses it (asleep, busy), Tuya never tries
-  // again and the code stays "on its way" for good. So: wait ~20 s, and if it has not arrived, withdraw it
-  // and send the same code again, up to 3 times.
-  let newId = null, state = "sending", from = 0, to = 0;
-  for (let attempt = 0; attempt < 3 && state !== "active"; attempt++) {
+  // Locks differ in code length (most take 6 digits, some Wi-Fi locks 7 or more). Use the length this lock
+  // took last time; if Tuya answers "password length incorrect" (2314), try the next length and remember it.
+  const known = env.KV ? parseInt(await env.KV.get("len:" + lock.id), 10) : NaN;
+  const lengths = custom ? [custom.length] : [...new Set([known || 6, 6, 7, 8, 9, 10])];
+  // A gateway (Bluetooth) lock may miss a code once, and Tuya never sends it again: wait ~20 s and resend,
+  // up to 3 times. A Wi-Fi lock queues it until it wakes, so resending only adds noise: send once.
+  const tries = lock.wifi ? 1 : 3;
+  let code = null, newId = null, state = "sending", from = 0, to = 0;
+  for (let attempt = 0; attempt < tries && state !== "active"; attempt++) {
     if (newId) { try { await tuya(env, "DELETE", `/v1.0/devices/${lock.id}/door-lock/temp-passwords/${newId}`); } catch (e) {} }
     const now = Math.floor(Date.now() / 1000) - 60;         // a minute early, so it works right away
     from = now + 60; to = plusOneMonth(from);
-    const ticket = await tuya(env, "POST", `/v1.0/devices/${lock.id}/door-lock/password-ticket`);
-    const key = await ticketKey(ticket.ticket_key, env.TUYA_SECRET);
-    const made = await tuya(env, "POST", `/v1.0/devices/${lock.id}/door-lock/temp-password`, {
-      name: (keep ? KEPT : PREFIX) + code + "-" + stamp(from),   // pn-123456-1204-1640 (≤ 20): lets the page show the code later
-      password: await encrypt(code, key),
-      password_type: "ticket",
-      ticket_id: ticket.ticket_id,
-      effective_time: now,
-      invalid_time: to,
-      time_zone: "Asia/Riyadh",                            // as the Smart Life app sends it
-    });
+    let made = null, lastErr = null;
+    for (const len of (code ? [code.length] : lengths)) {
+      const c = custom || (code && code.length === len ? code : pickCode(before, len));
+      const ticket = await tuya(env, "POST", `/v1.0/devices/${lock.id}/door-lock/password-ticket`);
+      const key = await ticketKey(ticket.ticket_key, env.TUYA_SECRET);
+      try {
+        made = await tuya(env, "POST", `/v1.0/devices/${lock.id}/door-lock/temp-password`, {
+          name: (keep ? KEPT : PREFIX) + c + "-" + stamp(from),   // pn-123456-12041640: lets the page show the code later
+          password: await encrypt(c, key),
+          password_type: "ticket",
+          ticket_id: ticket.ticket_id,
+          effective_time: now,
+          invalid_time: to,
+          time_zone: "Asia/Riyadh",                          // as the Smart Life app sends it
+        });
+        code = c;
+        if (env.KV && !custom && len !== known) await env.KV.put("len:" + lock.id, String(len));
+        break;
+      } catch (e) {
+        lastErr = e;
+        if (!/\(2314\)|length/i.test(String(e.message))) throw e;
+      }
+    }
+    if (!made) throw custom ? new Error("هذا القفل ما يقبل رمز بهذا الطول، جرّب طول ثاني") : lastErr;
     newId = made.id; state = "sending";
     for (let i = 0; i < 7; i++) {
       await sleep(3000);
@@ -173,7 +189,7 @@ async function newCode(env, lock, custom, keep, resend) {
   }
   let removed = 0;
   if (state === "active" && !keep) removed = await removeOlder(env, lock.id, newId);
-  return { code, id: newId, from, to, state, removed, keep: !!keep, lock: lock.name };
+  return { code, id: newId, from, to, state, removed, keep: !!keep, lock: lock.name, wifi: !!lock.wifi };
 }
 
 // A code stuck "on its way": withdraw it and send the same digits again.
@@ -253,13 +269,13 @@ async function debugLock(env, lock) {
 
 // ---------- helpers ----------
 
-function pickCode(existing) {
-  const bad = c => /^(\d)\1+$/.test(c) || "0123456789".includes(c) || "9876543210".includes(c);
+function pickCode(existing, len = 6) {
+  const bad = c => /^(\d)\1+$/.test(c) || "01234567890".includes(c) || "98765432109".includes(c);
   let c;
   do {
-    const b = crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000;
-    c = String(b);
-  } while (bad(c));
+    const r = crypto.getRandomValues(new Uint32Array(len));
+    c = String(1 + r[0] % 9) + [...r.slice(1)].map(x => x % 10).join("");
+  } while (bad(c) || existing.some(p => p.code === c));
   return c;
 }
 
@@ -276,7 +292,7 @@ function plusOneMonth(sec) {
 function stamp(sec) {
   const d = new Date((sec + 3 * 3600) * 1000);
   const p = n => String(n).padStart(2, "0");
-  return `${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}-${p(d.getUTCHours())}${p(d.getUTCMinutes())}`;
+  return `${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}`;
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
