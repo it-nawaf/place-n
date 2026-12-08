@@ -226,15 +226,18 @@ async function newCodeWifi(env, lock, custom, keep, resend) {
     }
     if (!made) throw custom ? new Error("هذا القفل ما يقبل رمز بهذا الطول، جرّب طول ثاني") : lastErr;
     newId = made.id; state = "sending";
+    // The code exists from here on: a hiccup while checking on it must not be reported as "not created".
     for (let i = 0; i < 7; i++) {
       await sleep(3000);
-      const mine = (await allCodes(env, lock.id)).find(p => p.id === newId);
-      if (mine) state = mine.state;
+      try {
+        const mine = (await allCodes(env, lock.id)).find(p => p.id === newId);
+        if (mine) state = mine.state;
+      } catch (e) {}
       if (state === "active") break;
     }
   }
   let removed = 0;
-  if (state === "active" && !keep) removed = await removeOlder(env, lock.id, newId);
+  if (state === "active" && !keep) { try { removed = await removeOlder(env, lock.id, newId); } catch (e) {} }
   return { code, id: newId, from, to, state, removed, keep: !!keep, lock: lock.name, wifi: !!lock.wifi };
 }
 
