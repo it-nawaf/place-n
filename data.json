@@ -630,11 +630,6 @@
    "unit": "205532",
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
-    "2026-12-03",
-    "2026-12-04",
-    "2026-12-05",
-    "2026-12-06",
-    "2026-12-07",
     "2026-12-08",
     "2026-12-09",
     "2026-12-10",
@@ -815,9 +810,10 @@
     "2027-12-06",
     "2027-12-07",
     "2027-12-08",
-    "2027-12-09"
+    "2027-12-09",
+    "2027-12-10"
    ],
-   "syncAt": "10 ديسمبر، 1:09 ص",
+   "syncAt": "10 ديسمبر، 1:21 م",
    "ical2": "https://www.airbnb.com/calendar/ical/1487592331405136565.ics?t=d8be4825d704457381fec826bce53073&locale=ar",
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: a living room, a balcony and three fully equipped bedrooms, plus a coffee bar, a full kitchen and three bathrooms.\nLocated in Al Rayyan. A warm, homely setting that offers comfort, privacy and everything you need.\nThe building also has shared amenities, including a kids' playroom and a private majlis."
   },
@@ -1228,9 +1224,10 @@
     "2027-12-06",
     "2027-12-07",
     "2027-12-08",
-    "2027-12-09"
+    "2027-12-09",
+    "2027-12-10"
    ],
-   "syncAt": "10 ديسمبر، 1:09 ص",
+   "syncAt": "10 ديسمبر، 1:21 م",
    "ical2": "https://www.airbnb.com/calendar/ical/1557075425738302003.ics?t=40254179d8024847adacbfa26f502dba&locale=ar",
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: a living room, a balcony and three fully equipped bedrooms, plus a coffee bar, a full kitchen and three bathrooms.\nLocated in Al Rayyan. A warm, homely setting that offers comfort, privacy and everything you need."
   },
@@ -1711,9 +1708,12 @@
    "sync": [
     "2026-12-09",
     "2026-12-10",
-    "2026-12-11"
+    "2026-12-11",
+    "2027-01-08",
+    "2027-01-09",
+    "2027-01-10"
    ],
-   "syncAt": "10 ديسمبر، 1:09 ص",
+   "syncAt": "10 ديسمبر، 1:21 م",
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: a living room and three fully equipped bedrooms, plus a coffee bar, a full kitchen and two bathrooms.\nLocated in Al Rayyan. A warm, homely setting that offers comfort, privacy and everything you need."
   },
   {
@@ -2118,9 +2118,10 @@
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
     "2026-12-09",
+    "2026-12-10",
     "2026-12-16"
    ],
-   "syncAt": "10 ديسمبر، 1:09 ص",
+   "syncAt": "10 ديسمبر، 1:21 م",
    "unit": "177658",
    "desc_en": "A luxury apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom."
   },
@@ -2690,9 +2691,10 @@
    "unit": "161935",
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
-    "2026-12-09"
+    "2026-12-09",
+    "2026-12-10"
    ],
-   "syncAt": "10 ديسمبر، 1:09 ص",
+   "syncAt": "10 ديسمبر، 1:21 م",
    "desc_en": "A luxury apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom."
   },
   {
@@ -3212,9 +3214,10 @@
     "2027-12-06",
     "2027-12-07",
     "2027-12-08",
-    "2027-12-09"
+    "2027-12-09",
+    "2027-12-10"
    ],
-   "syncAt": "9 ديسمبر، 9:58 ص",
+   "syncAt": "10 ديسمبر، 1:21 م",
    "ical2": "https://www.airbnb.com/calendar/ical/1559289810174602158.ics?t=adfc930ccbae4e0d9430571b9757e8f3&locale=ar",
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom.\nA warm, homely setting that offers comfort, privacy and everything you need."
   },
@@ -3593,11 +3596,6 @@
    "unit": "188779",
    "ical2": "https://www.airbnb.com/calendar/ical/1431007257683057939.ics?t=5bc60a760832478dae53001870d3418c&locale=ar",
    "sync": [
-    "2026-12-03",
-    "2026-12-04",
-    "2026-12-05",
-    "2026-12-06",
-    "2026-12-07",
     "2026-12-08",
     "2026-12-09",
     "2026-12-10",
@@ -3769,9 +3767,10 @@
     "2027-12-06",
     "2027-12-07",
     "2027-12-08",
-    "2027-12-09"
+    "2027-12-09",
+    "2027-12-10"
    ],
-   "syncAt": "9 ديسمبر، 9:58 ص",
+   "syncAt": "10 ديسمبر، 1:21 م",
    "halls": 1,
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom.\nA warm, homely setting that offers comfort, privacy and everything you need."
   },
@@ -3938,7 +3937,6 @@
    "reviews": 69,
    "unit": "185186",
    "sync": [
-    "2026-12-07",
     "2026-12-08",
     "2026-12-09",
     "2026-12-10",
@@ -4108,9 +4106,10 @@
     "2027-12-06",
     "2027-12-07",
     "2027-12-08",
-    "2027-12-09"
+    "2027-12-09",
+    "2027-12-10"
    ],
-   "syncAt": "9 ديسمبر، 9:58 ص",
+   "syncAt": "10 ديسمبر، 1:21 م",
    "ical2": "https://www.airbnb.com/calendar/ical/1489761248779876072.ics?t=9ac8cd30fd294ed4bdfdcbd32f9f4152&locale=ar",
    "halls": 1,
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom.\nA warm, homely setting that offers comfort, privacy and everything you need."
