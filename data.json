@@ -2933,9 +2933,13 @@
     "2026-12-22",
     "2026-12-23",
     "2026-12-24",
-    "2026-12-25"
+    "2026-12-25",
+    "2026-12-27",
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30"
    ],
-   "syncAt": "24 ديسمبر، 4:49 ص",
+   "syncAt": "24 ديسمبر، 6:19 م",
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom.\nA warm, homely setting that offers comfort, privacy and everything you need."
   },
   {
@@ -3373,9 +3377,14 @@
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
     "2026-12-23",
-    "2026-12-25"
+    "2026-12-24",
+    "2026-12-25",
+    "2026-12-27",
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30"
    ],
-   "syncAt": "24 ديسمبر، 12:30 ص",
+   "syncAt": "24 ديسمبر، 6:19 م",
    "rating": "10",
    "reviews": 107,
    "unit": "198203",
@@ -3486,8 +3495,10 @@
    "rating": "10",
    "reviews": 66,
    "checkAt": "21 أكتوبر، 9:14 م",
-   "sync": [],
-   "syncAt": "24 ديسمبر، 12:30 ص",
+   "sync": [
+    "2026-12-24"
+   ],
+   "syncAt": "24 ديسمبر، 6:19 م",
    "unit": "205837",
    "halls": 1,
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom.\nA warm, homely setting that offers comfort, privacy and everything you need."
@@ -3617,6 +3628,7 @@
    "ical2": "https://www.airbnb.com/calendar/ical/1431007257683057939.ics?t=5bc60a760832478dae53001870d3418c&locale=ar",
    "sync": [
     "2026-12-23",
+    "2026-12-24",
     "2026-12-25",
     "2026-12-29",
     "2026-12-30",
@@ -3802,7 +3814,7 @@
     "2027-12-23",
     "2027-12-24"
    ],
-   "syncAt": "24 ديسمبر، 4:49 ص",
+   "syncAt": "24 ديسمبر، 6:19 م",
    "halls": 1,
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom.\nA warm, homely setting that offers comfort, privacy and everything you need."
   },
@@ -4366,9 +4378,10 @@
    "ical": "https://gathern.co/ical/803489WWDg6vzL.ics",
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
-    "2026-12-23"
+    "2026-12-23",
+    "2026-12-24"
    ],
-   "syncAt": "23 ديسمبر، 7:33 م",
+   "syncAt": "24 ديسمبر، 6:19 م",
    "rating": "9.9",
    "unit": "204745",
    "halls": 1,
@@ -4767,9 +4780,13 @@
     "2026-12-21",
     "2026-12-22",
     "2026-12-23",
-    "2026-12-24"
+    "2026-12-24",
+    "2026-12-27",
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30"
    ],
-   "syncAt": "24 ديسمبر، 10:55 ص",
+   "syncAt": "24 ديسمبر، 6:19 م",
    "unit": "216360",
    "halls": 1,
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom.\nA warm, homely setting that offers comfort, privacy and everything you need."
