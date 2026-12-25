@@ -2100,9 +2100,10 @@
    "reviews": 101,
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
-    "2026-12-24"
+    "2026-12-24",
+    "2026-12-25"
    ],
-   "syncAt": "24 ديسمبر، 12:30 ص",
+   "syncAt": "25 ديسمبر، 11:15 م",
    "unit": "177658",
    "desc_en": "A luxury apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom."
   },
@@ -2811,13 +2812,14 @@
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
     "2026-12-24",
+    "2026-12-25",
     "2026-12-26",
     "2026-12-27",
     "2026-12-28",
     "2026-12-29",
     "2026-12-30"
    ],
-   "syncAt": "25 ديسمبر، 3:50 ص",
+   "syncAt": "25 ديسمبر، 11:15 م",
    "unit": "180469",
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom.\nA warm, homely setting that offers comfort, privacy and everything you need."
   },
