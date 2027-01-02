@@ -3000,9 +3000,13 @@
    "unit": "206399",
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
-    "2027-01-01"
+    "2027-01-01",
+    "2027-01-03",
+    "2027-01-04",
+    "2027-01-05",
+    "2027-01-06"
    ],
-   "syncAt": "2 يناير، 1:54 ص",
+   "syncAt": "2 يناير، 1:11 م",
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom.\nA warm, homely setting that offers comfort, privacy and everything you need."
   },
   {
@@ -4861,12 +4865,14 @@
    "checkAt": "21 أكتوبر، 9:14 م",
    "sync": [
     "2027-01-01",
+    "2027-01-02",
+    "2027-01-03",
     "2027-01-12",
     "2027-01-13",
     "2027-01-14",
     "2027-01-15"
    ],
-   "syncAt": "2 يناير، 1:54 ص",
+   "syncAt": "2 يناير، 1:11 م",
    "unit": "216360",
    "halls": 1,
    "desc_en": "Spaces designed to be your second home — relax in calm and comfort with family or friends.\nA modern, comfortable apartment with self check-in: one bedroom, a kitchenette, a coffee corner, a living room and a bathroom.\nA warm, homely setting that offers comfort, privacy and everything you need."
